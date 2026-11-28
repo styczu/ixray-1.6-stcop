@@ -61,10 +61,13 @@ PowerBank* IPowerManager::GetPowerBank()
 
 void IPowerManager::DrainPower()
 {
-	if (!initialized || !is_enabled || GetPowerDrainValue() <= 0.f)
+	if (!initialized || !is_enabled || GetPowerDrainValue() <= 0.f || Device.Paused())
 	{
 		return;
 	}
+
+	// power_drain_value is energy per second of game frame time, not per frame.
+	const float drain = GetPowerDrainValue() * Device.fTimeDelta;
 
 	if (GetUsePowerBank())
 	{
@@ -74,7 +77,7 @@ void IPowerManager::DrainPower()
 			float power = pwr_bank->GetPower();
 			if (power > 0.f)
 			{
-				pwr_bank->DecreasePower(GetPowerDrainValue());
+				pwr_bank->DecreasePower(drain);
 				return;
 			}
 		}
@@ -82,7 +85,7 @@ void IPowerManager::DrainPower()
 
 	if (GetUsePowerCell() && IsPowerCellInstalled())
 	{
-		m_power_cell.current_power -= power_drain_value;
+		m_power_cell.current_power -= drain;
 		clamp(m_power_cell.current_power, 0.f, m_power_cell.max_power);
 	}
 }
