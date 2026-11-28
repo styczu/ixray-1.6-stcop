@@ -135,6 +135,8 @@ public:
 
 			void			SetActiveSubdialog	(const shared_str& section);
 			void			SetActiveSubdialog_script(const char* section)				{ SetActiveSubdialog((const shared_str&)section); };
+			// Tasks tab with the map centred on the object spot (as a task double click); false without the spot
+			bool			FocusMapSpot_script	(u16 id, const char* spot_type);
 	virtual bool			StopAnyMove			();
 			void			PdaContentsChanged	(pda_section::part type);
 
