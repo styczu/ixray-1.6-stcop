@@ -56,7 +56,12 @@ void CPda::shedule_Update(u32 dt)
 		return;
 	}
 
-	if (IPowerManager::IsAllow() && strcmp(m_section_id.c_str(), "device_pda") == 0)
+	// Power concerns only the player's own PDA: every NPC carries a device_pda too, and an
+	// empty one must not close or block the player's. The PDA lifts only the block it set
+	// itself, so blocks from a bloodsucker, a controller or scripts stay.
+	CActor* actor = Actor();
+	const bool is_actor_pda = actor != nullptr && actor->GetPDA() == this;
+	if (IPowerManager::IsAllow() && is_actor_pda && strcmp(m_section_id.c_str(), "device_pda") == 0)
 	{
 		if (CUIGameCustom* uic = CurrentGameUI())
 		{
@@ -68,7 +73,21 @@ void CPda::shedule_Update(u32 dt)
 				uic->HidePdaMenu();
 			}
 
-			Actor()->set_pda_disabled(left_power <= 0);
+			const bool no_power = left_power <= 0;
+			if (no_power != m_bPowerBlocksPda)
+			{
+				m_bPowerBlocksPda = no_power;
+				actor->set_pda_disabled(no_power);
+			}
+		}
+	}
+	else
+	{
+		IPowerManager::SetEnabled(false);
+		if (m_bPowerBlocksPda && actor != nullptr)
+		{
+			m_bPowerBlocksPda = false;
+			actor->set_pda_disabled(false);
 		}
 	}
 
