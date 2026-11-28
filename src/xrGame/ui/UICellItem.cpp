@@ -872,7 +872,8 @@ void CUICellItem::UpdateConditionProgressBar()
 		float state = display.state;
 		if (m_pConditionState->GetDisplayMode() == CUIItemStateDisplay::EDisplayMode::Bar && !display.usePortion)
 		{
-			state = iFloor(state * 10.0f) / 10.0f;
+			state = iFloor((state + EPS) * 10.0f) / 10.0f;
+			clamp(state, 0.0f, 1.0f);
 		}
 		m_pConditionState->SetState(state);
 	}
