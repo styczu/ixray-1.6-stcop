@@ -6,6 +6,7 @@
 #include "../../../xrUI/Widgets/UIStaticItem.h"
 #include "../../../xrUI/Widgets/UIStatic.h"
 #include "../eatable_item.h"
+#include "../IPowerManager.h"
 #include "../Level.h"
 #include "../date_time.h"
 #include "../../xrEngine/string_table.h"
@@ -729,6 +730,7 @@ InventoryUtilities::ConditionDisplayParams InventoryUtilities::GetConditionDispl
 	ConditionDisplayParams result = {};
 	result.state = 0.0f;
 	result.usePortion = false;
+	result.usePower = false;
 	result.portionCurrent = 0;
 	result.portionMax = 0;
 	result.hideBackground = false;
@@ -737,6 +739,32 @@ InventoryUtilities::ConditionDisplayParams InventoryUtilities::GetConditionDispl
 	if (item == nullptr)
 	{
 		return result;
+	}
+
+	if (IPowerManager* pm = smart_cast<IPowerManager*>(item))
+	{
+		if (pm->initialized && pm->IsAllow())
+		{
+			result.usePower = true;
+			float ratio = 0.0f;
+			if (pm->GetUsePowerBank())
+			{
+				if (PowerBank* pb = pm->GetPowerBank())
+				{
+					if (pb->GetPower() > 0.0f)
+					{
+						ratio = pb->GetCalculatedCondition();
+					}
+				}
+			}
+			if (ratio <= 0.0f && pm->GetUsePowerCell() && pm->IsPowerCellInstalled() && pm->m_power_cell.max_power > 0.0f)
+			{
+				ratio = pm->m_power_cell.current_power / pm->m_power_cell.max_power;
+			}
+			clamp(ratio, 0.0f, 1.0f);
+			result.state = ratio;
+			return result;
+		}
 	}
 
 	if (!item->IsUsingCondition())

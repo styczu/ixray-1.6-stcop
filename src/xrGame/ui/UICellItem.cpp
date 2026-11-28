@@ -363,41 +363,11 @@ void CUICellItem::Update()
 	{
 		if (IPowerManager* oPowerManager = smart_cast<IPowerManager*>(item))
 		{
-			if (!oPowerManager->initialized || !(oPowerManager->GetUsePowerCell() && oPowerManager->IsPowerCellInstalled()))
+			// Devices with power use the standard slot_progress under the slot and
+			// m_pConditionState at the bottom of backpack/trade cells (GetConditionDisplayParams).
+			if (oPowerManager->initialized && oPowerManager->IsAllow() && m_pParentList->GetConditionProgBarVisibility())
 			{
-				if (m_pCellsConditions.size())
-				{
-					m_pCellsConditions[0]->SetProgressPos(0);
-					m_pCellsConditions[0]->Show(false); // no cell installed: no empty bar
-				}
-			}
-			else
-			{
-				if (m_pCellsConditions.size() && IsChild(m_pCellsConditions[0]))
-				{
-					const Fvector2 pos{
-						1.f,
-						itm_grid_size.y * (cell_size.y + cell_space.y) - (m_pCellsConditions[0]->GetHeight() + 16.f)
-					};
-
-					m_pCellsConditions[0]->SetWndPos(pos);
-					m_pCellsConditions[0]->SetProgressPos(0);
-					m_pCellsConditions[0]->Show(true);
-					if (oPowerManager->m_power_cell.current_power > 0 && oPowerManager->m_power_cell.max_power > 0)
-					{
-						m_pCellsConditions[0]->SetProgressPos(((oPowerManager->m_power_cell.current_power * 100) / oPowerManager->m_power_cell.max_power) / 100);
-					}
-				}
-				else
-				{
-					CUIProgressBar* bar = new CUIProgressBar();
-					bar->SetProgressPos(0.f);
-					bar->Show(false);
-					bar->SetAutoDelete(true); // as the power bank bars: the cell window owns it
-					AttachChild(bar);
-					CUIXmlInit::InitProgressBar(GetXml(), "condition_progess_bar", 0, bar);
-					m_pCellsConditions.push_back(bar);
-				}
+				UpdateConditionProgressBar();
 			}
 		}
 
@@ -845,7 +815,7 @@ void CUICellItem::UpdateConditionProgressBar()
 	const InventoryUtilities::ConditionDisplayParams display =
 		InventoryUtilities::GetConditionDisplayParams(itm);
 
-	if (!itm->IsUsingCondition())
+	if (!itm->IsUsingCondition() && !display.usePower)
 	{
 		m_pConditionState->Show(false);
 		return;
@@ -891,8 +861,23 @@ void CUICellItem::UpdateConditionProgressBar()
 		float state = display.state;
 		if (m_pConditionState->GetDisplayMode() == CUIItemStateDisplay::EDisplayMode::Bar && !display.usePortion)
 		{
-			state = iFloor((state + EPS) * 10.0f) / 10.0f;
-			clamp(state, 0.0f, 1.0f);
+			if (display.usePower)
+			{
+				if (state > 0.0f)
+				{
+					const float lit = static_cast<float>(iCeil(state * 10.0f));
+					state = (lit < 10.0f ? lit : 10.0f) / 10.0f;
+				}
+				else
+				{
+					state = 0.0f;
+				}
+			}
+			else
+			{
+				state = iFloor((state + EPS) * 10.0f) / 10.0f;
+				clamp(state, 0.0f, 1.0f);
+			}
 		}
 		m_pConditionState->SetState(state);
 	}
