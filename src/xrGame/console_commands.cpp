@@ -2950,6 +2950,9 @@ void CCC_RegisterCommands()
 
 	CMD3(CCC_Token, "g_quicksaves_count", &m_iQuickSavesCount, quicksave_count_token);
 
+	extern void RegisterDevicePowerConsoleCommands();
+	RegisterDevicePowerConsoleCommands();
+
 #ifdef DEBUG
 	extern bool g_ai_dbg_sight;
 	CMD2(CCC_Boolean, "ai_dbg_sight", &g_ai_dbg_sight);
