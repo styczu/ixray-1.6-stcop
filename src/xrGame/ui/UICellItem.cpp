@@ -147,9 +147,26 @@ CUICellItem::~CUICellItem()
 	m_pCellsConditions.clear();
 }
 
+namespace
+{
+	// The member CUIXml of every cell was never loaded, but GetXml() handed it out:
+	// InitProgressBar on it hit NavigateToNode with no document (fatal error) the first time a
+	// battery went into a device. One shared document now serves init() and GetXml().
+	CUIXml& CellItemXml()
+	{
+		static CUIXml uiXml;
+		return uiXml;
+	}
+}
+
+CUIXml& CUICellItem::GetXml()
+{
+	return CellItemXml();
+}
+
 void CUICellItem::init()
 {
-	static CUIXml uiXml;
+	CUIXml& uiXml = CellItemXml();
 	static bool isActorMenuItem = false;
 	static bool isInitialized = false;
 
