@@ -69,7 +69,9 @@ bool CUIActorMenuBase::OnItemDrop(CUICellItem* itm)
 				{
 					if (oPowerBank->InsertPowerCell(oPowerCell))
 					{
-						old_owner->RemoveItem(itm, false);
+						// The cell goes the way of a dropped item: GE_OWNERSHIP_REJECT of the destroyed object
+						// removes the cell that holds it (RemoveItemFromList), outside this mouse callback.
+						// RemoveItem(itm) here popped a cell of a stack and left the next one without its item.
 						SetCurrentItem(nullptr);
 						return true;
 					}
@@ -80,7 +82,9 @@ bool CUIActorMenuBase::OnItemDrop(CUICellItem* itm)
 				{
 					if (oPowerManager->IstallPowerCell(oPowerCell))
 					{
-						old_owner->RemoveItem(itm, false);
+						// The cell goes the way of a dropped item: GE_OWNERSHIP_REJECT of the destroyed object
+						// removes the cell that holds it (RemoveItemFromList), outside this mouse callback.
+						// RemoveItem(itm) here popped a cell of a stack and left the next one without its item.
 						SetCurrentItem(nullptr);
 						return true;
 					}
@@ -207,11 +211,13 @@ bool CUIActorMenuBase::OnItemDrop(CUICellItem* itm)
 
 			PowerCell* oPowerCell = smart_cast<PowerCell*>(GO1);
 			PowerBank* oPowerBank = smart_cast<PowerBank*>(GO2);
-			if (PowerBank* oPowerBank = smart_cast<PowerBank*>(GO2))
+			if (oPowerCell != nullptr && oPowerBank != nullptr)
 			{
 				if (oPowerBank->InsertPowerCell(oPowerCell))
 				{
-					old_owner->RemoveItem(itm, false);
+					// The cell goes the way of a dropped item: GE_OWNERSHIP_REJECT of the destroyed object
+					// removes the cell that holds it (RemoveItemFromList), outside this mouse callback.
+					// RemoveItem(itm) here popped a cell of a stack and left the next one without its item.
 					SetCurrentItem(nullptr);
 					return true;
 				}
@@ -222,7 +228,9 @@ bool CUIActorMenuBase::OnItemDrop(CUICellItem* itm)
 			{
 				if (oPowerManager->IstallPowerCell(oPowerCell))
 				{
-					old_owner->RemoveItem(itm, false);
+					// The cell goes the way of a dropped item: GE_OWNERSHIP_REJECT of the destroyed object
+					// removes the cell that holds it (RemoveItemFromList), outside this mouse callback.
+					// RemoveItem(itm) here popped a cell of a stack and left the next one without its item.
 					SetCurrentItem(nullptr);
 					return true;
 				}
