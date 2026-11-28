@@ -333,6 +333,7 @@ protected:
 	CUIItemInfo*				m_ItemInfo = nullptr;
 	
 	CUIStatic*					m_QuickSlotsHighlight[4]{};
+	u8							m_pInvSlotProgressSteps[LAST_SLOT + 1]{};
 	xr_vector<CUIStatic*>		m_ArtefactSlotsHighlight;
 
 	int							m_ArtefactSlotsCount = 0;
