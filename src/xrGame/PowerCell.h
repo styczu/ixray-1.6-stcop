@@ -24,6 +24,7 @@ public:
 	virtual void load(IReader& input_packet) override;
 
 	virtual void Load(const char* section) override;
+	virtual u32 Cost() const override;
 	PowerCellData GetPowerCellData() { return m_power_cell_data; };
 	void SetPowerCellData(PowerCellData power_cell_data) { m_power_cell_data = power_cell_data; };
 
