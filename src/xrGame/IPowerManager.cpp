@@ -205,7 +205,7 @@ extern CSE_Abstract* CALifeSimulator__spawn_item2(
 
 bool IPowerManager::UnistallPowerCell()
 {
-	if (!initialized || !GetUsePowerCell())
+	if (!initialized || !GetUsePowerCell() || await_object_id != u32(-1))
 	{
 		return false;
 	}
@@ -262,7 +262,8 @@ void IPowerManager::OnFrame()
 		{
 			if (CInventoryItem* io = co->cast_inventory_item())
 			{
-				io->SetCondition(((m_power_cell.current_power * 100) / m_power_cell.max_power) / 100);
+				const float cond = m_power_cell.max_power > 0.f ? (m_power_cell.current_power / m_power_cell.max_power) : 0.f;
+				io->SetCondition(cond);
 				if (PowerCell* pcell = smart_cast<PowerCell*>(io))
 				{
 					pcell->SetPowerCellData(m_power_cell);
@@ -279,7 +280,7 @@ void IPowerManager::OnFrame()
 
 bool IPowerManager::OnPropertiesBoxForUsing(CUIPropertiesBox* m_UIPropertiesBox)
 {
-	if (GetUsePowerCell() && IsPowerCellInstalled())
+	if (GetUsePowerCell() && IsPowerCellInstalled() && await_object_id == u32(-1))
 	{
 		m_UIPropertiesBox->AddItem(
 			"detach_power_cell",
