@@ -8,6 +8,7 @@
 #include "../ActorHelmet.h"
 #include "../Artefact.h"
 #include "../CustomDetector.h"
+#include "../PowerCell.h"
 #include "../Torch.h"
 #include "../PDA.h"
 #include "../CustomDevice.h"
@@ -513,7 +514,8 @@ bool CInventorySorter::IsDevice(PIItem item) const
     return smart_cast<CCustomDevice*>(item) != nullptr ||
            smart_cast<CTorch*>(item) != nullptr ||
            smart_cast<CPda*>(item) != nullptr ||
-           smart_cast<CCustomDetector*>(item) != nullptr;
+           smart_cast<CCustomDetector*>(item) != nullptr ||
+           smart_cast<PowerCell*>(item) != nullptr;
 }
 
 bool CInventorySorter::IsConsumable(PIItem item) const
