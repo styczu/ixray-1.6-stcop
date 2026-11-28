@@ -92,6 +92,7 @@ struct ConditionDisplayParams
 {
 	float state;
 	bool usePortion;
+	bool usePower;
 	int portionCurrent;
 	int portionMax;
 	bool hideBackground;
