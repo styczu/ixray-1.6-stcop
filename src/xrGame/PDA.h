@@ -72,5 +72,7 @@ protected:
 	xr_string m_sFullName;
 
 	bool m_bTurnedOff = true;
+	// The player's PDA blocked itself for lack of power (CPda::shedule_Update).
+	bool m_bPowerBlocksPda = false;
 	shared_str m_functor_str;
 };
