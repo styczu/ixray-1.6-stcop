@@ -43,6 +43,8 @@
 #include "PdaState.h"
 #include "PdaScriptBridge.h"
 #include "../../xrEngine/string_table.h"
+#include "../map_location.h"
+#include "../map_manager.h"
 
 u32 g_pda_info_state = 0;
 
@@ -695,6 +697,35 @@ void CUIPdaWnd::ApplyActiveSubdialog(const shared_str& tabButtonSection, const s
 	{
 		pUITaskWnd->Show_TaskListWnd(true);
 	}
+}
+
+bool CUIPdaWnd::FocusMapSpot_script(u16 id, const char* spot_type)
+{
+	if (!spot_type || !*spot_type || !pUITaskWnd || !pUITaskWnd->m_pMapWnd)
+	{
+		return false;
+	}
+
+	CMapLocation* ml = Level().MapManager().GetMapLocation(spot_type, id);
+	if (!ml)
+	{
+		return false;
+	}
+
+	// Showing the Planer runs CUIMapWnd::Activated(), which centres the map on the actor once
+	// the actor moved more than 3 m since the last view, so the tab switch goes first and the focus last.
+	if (m_pActiveDialog != pUITaskWnd)
+	{
+		SetActiveSubdialog(PdaSectionId::Tasks);
+	}
+	if (m_pActiveDialog != pUITaskWnd)
+	{
+		return false;
+	}
+
+	ml->CalcPosition();
+	pUITaskWnd->m_pMapWnd->SetTargetMap(ml->GetLevelName(), ml->GetPosition(), true);
+	return true;
 }
 
 void CUIPdaWnd::SetActiveSubdialog(const shared_str& section)
