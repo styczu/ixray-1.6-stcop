@@ -351,6 +351,7 @@ void CUICellItem::Update()
 				if (m_pCellsConditions.size())
 				{
 					m_pCellsConditions[0]->SetProgressPos(0);
+					m_pCellsConditions[0]->Show(false); // no cell installed: no empty bar
 				}
 			}
 			else
@@ -375,6 +376,7 @@ void CUICellItem::Update()
 					CUIProgressBar* bar = new CUIProgressBar();
 					bar->SetProgressPos(0.f);
 					bar->Show(false);
+					bar->SetAutoDelete(true); // as the power bank bars: the cell window owns it
 					AttachChild(bar);
 					CUIXmlInit::InitProgressBar(GetXml(), "condition_progess_bar", 0, bar);
 					m_pCellsConditions.push_back(bar);
