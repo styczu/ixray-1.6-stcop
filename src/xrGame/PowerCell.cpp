@@ -2,6 +2,15 @@
 #include "PowerCell.h"
 #include "UICellItem.h"
 
+// Addon option (power_cell_cost console command, ixr_options): price of every power cell in
+// roubles; 0 = the section's cost.
+float g_PowerCellCost = 0.f;
+
+u32 PowerCell::Cost() const
+{
+    return g_PowerCellCost > 0.f ? u32(g_PowerCellCost) : CInventoryItemObject::Cost();
+}
+
 void PowerCell::Load(const char* section)
 {
     CInventoryItemObject::Load(section);

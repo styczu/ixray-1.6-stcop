@@ -7,6 +7,34 @@
 #include "alife_simulator.h"
 #include "UICellItem.h"
 #include "../xrUI/UIXmlInit.h"
+#include "CustomDetector.h"
+#include "PDA.h"
+#include "../xrEngine/xr_ioc_cmd.h"
+#include "../xrEngine/XR_IOConsole.h"
+
+// Addon options (ixr_options), not saved in user.ltx. 0 = the device section's power_drain_value.
+// Minutes of use one full power cell lasts in an artefact detector (switched on in hand) and in
+// the player's PDA (menu open); the cell's max_power counts as one full cell.
+float g_PowerDetectorMinutes = 0.f;
+float g_PowerPdaMinutes = 0.f;
+
+namespace
+{
+	class CCC_DevicePowerFloat : public CCC_Float
+	{
+	public:
+		CCC_DevicePowerFloat(const char* N, float* V, float Min, float Max) : CCC_Float(N, V, Min, Max) {}
+		void Save(IWriter*) override {}
+	};
+}
+
+void RegisterDevicePowerConsoleCommands()
+{
+	CMD4(CCC_DevicePowerFloat, "power_detector_minutes", &g_PowerDetectorMinutes, 0.f, 1440.f);
+	CMD4(CCC_DevicePowerFloat, "power_pda_minutes", &g_PowerPdaMinutes, 0.f, 1440.f);
+	extern float g_PowerCellCost;
+	CMD4(CCC_DevicePowerFloat, "power_cell_cost", &g_PowerCellCost, 0.f, 100000.f);
+}
 
 IPowerManager::IPowerManager()
 {
@@ -66,8 +94,17 @@ void IPowerManager::DrainPower()
 		return;
 	}
 
-	// power_drain_value is energy per second of game frame time, not per frame.
-	const float drain = GetPowerDrainValue() * Device.fTimeDelta;
+	// power_drain_value is energy per second of game frame time, not per frame. An option in
+	// minutes replaces it for detectors and PDAs; a device without power keys never drains.
+	float per_second = GetPowerDrainValue();
+	const float minutes = smart_cast<CCustomDetector*>(selfObject) != nullptr ? g_PowerDetectorMinutes
+		: smart_cast<CPda*>(selfObject) != nullptr ? g_PowerPdaMinutes : 0.f;
+	if (minutes > 0.f)
+	{
+		const float full = IsPowerCellInstalled() && m_power_cell.max_power > 0.f ? m_power_cell.max_power : 1.f;
+		per_second = full / (minutes * 60.f);
+	}
+	const float drain = per_second * Device.fTimeDelta;
 
 	if (GetUsePowerBank())
 	{
