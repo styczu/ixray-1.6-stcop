@@ -545,7 +545,14 @@ void CUIActorMenuBase::UpdateConditionProgressBars()
 		{
 			// Twenty steps rounded down, one per segment of the slot bar texture: 5% each, and
 			// two of them make one tenth of the cell bar (CUICellItem::UpdateConditionProgressBar).
-			const float state = display.usePortion ? display.state : iFloor(display.state * 20.0f) / 20.0f;
+			// EPS absorbs the 255 / 255.0001f (~0.9999996) quantization of NET_Packet::r_float_q8
+			// used by weapons, outfits and helmets, while genuine wear (< 1.0) still drops a segment.
+			float state = display.state;
+			if (!display.usePortion)
+			{
+				state = iFloor((state + EPS) * 20.0f) / 20.0f;
+				clamp(state, 0.0f, 1.0f);
+			}
 			m_pInvSlotProgressLegacy[i]->SetProgressPos(state);
 			m_pInvSlotProgressLegacy[i]->m_bUseGradient = !display.disableGradient;
 			m_pInvSlotProgressLegacy[i]->ShowBackground(!display.hideBackground);
