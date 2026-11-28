@@ -172,6 +172,9 @@ void CUIActorMenuBase::InitSlots(CUIXml& uiXml)
 			AttachChild(m_pInvSlotProgressLegacy[i]);
 			CUIXmlInit::InitProgressBar(uiXml, "slot_progress", 0, m_pInvSlotProgressLegacy[i]);
 			m_pInvSlotProgressLegacy[i]->SetAutoDelete(true);
+			int steps = uiXml.ReadAttribInt("slot_progress", 0, "steps", 20);
+			clamp(steps, 1, 255);
+			m_pInvSlotProgressSteps[i] = static_cast<u8>(steps);
 		}
 
 		if (hasSlotProgressPercent)
@@ -525,16 +528,41 @@ void CUIActorMenuBase::UpdateConditionProgressBars()
 		const InventoryUtilities::ConditionDisplayParams display =
 			InventoryUtilities::GetConditionDisplayParams(itm);
 
+		if (!itm->IsUsingCondition() && !display.usePower)
+		{
+			if (hasLegacy)
+			{
+				m_pInvSlotProgressLegacy[i]->Show(false);
+			}
+			if (hasPercent)
+			{
+				m_pInvSlotProgressPercent[i]->Show(false);
+			}
+			continue;
+		}
+
 		if (hasLegacy)
 		{
-			// Twenty steps rounded down, one per segment of the slot bar texture: 5% each, and
-			// two of them make one tenth of the cell bar (CUICellItem::UpdateConditionProgressBar).
-			// EPS absorbs the 255 / 255.0001f (~0.9999996) quantization of NET_Packet::r_float_q8
-			// used by weapons, outfits and helmets, while genuine wear (< 1.0) still drops a segment.
+			// Discrete steps matching the slot bar texture (20 by default, overridable via XML steps="...").
+			// Battery bars round up so any live charge (> 0) keeps at least one full segment lit.
+			// EPS absorbs the 255 / 255.0001f (~0.9999996) quantization of NET_Packet::r_float_q8.
+			const float steps = m_pInvSlotProgressSteps[i] > 0 ? static_cast<float>(m_pInvSlotProgressSteps[i]) : 20.0f;
 			float state = display.state;
-			if (!display.usePortion)
+			if (display.usePower)
 			{
-				state = iFloor((state + EPS) * 20.0f) / 20.0f;
+				if (state > 0.0f)
+				{
+					const float lit = static_cast<float>(iCeil(state * steps));
+					state = (lit < steps ? lit : steps) / steps;
+				}
+				else
+				{
+					state = 0.0f;
+				}
+			}
+			else if (!display.usePortion)
+			{
+				state = iFloor((state + EPS) * steps) / steps;
 				clamp(state, 0.0f, 1.0f);
 			}
 			m_pInvSlotProgressLegacy[i]->SetProgressPos(state);
