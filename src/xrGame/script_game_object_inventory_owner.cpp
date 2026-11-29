@@ -1291,6 +1291,18 @@ bool CScriptGameObject::IsPdaDisabled()
 	return false;
 }
 
+bool CScriptGameObject::IsPdaPowerDepleted()
+{
+	if (CActor* actor = object().cast_actor())
+	{
+		CPda* pda = actor->GetPDA();
+		return pda && pda->IsPowerDepleted();
+	}
+
+	ai().script_engine().script_log(ScriptStorage::eLuaMessageTypeError, "CActor : cannot access class member is_pda_power_depleted!");
+	return false;
+}
+
 void CScriptGameObject::SetInventoryDisabled(bool value)
 {
 	if (CActor* actor = object().cast_actor())
