@@ -47,6 +47,7 @@ public:
 	bool IsActive() { return IsOn(); }
 	bool IsOn() { return !m_bTurnedOff; }
 	bool IsOff() { return m_bTurnedOff; }
+	bool IsPowerDepleted();
 
 	void ActivePDAContacts(xr_vector<CInventoryOwner*>& res);
 	CInventoryOwner* GetOwner(CObject* owner);
@@ -72,7 +73,5 @@ protected:
 	xr_string m_sFullName;
 
 	bool m_bTurnedOff = true;
-	// The player's PDA blocked itself for lack of power (CPda::shedule_Update).
-	bool m_bPowerBlocksPda = false;
 	shared_str m_functor_str;
 };
