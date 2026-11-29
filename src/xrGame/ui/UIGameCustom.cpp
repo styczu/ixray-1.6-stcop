@@ -970,6 +970,11 @@ void CUIGameCustom::ChangeLevel(GameGraph::_GRAPH_ID game_vert_id,
 {
 	if (TopInputReceiver() != UIChangeLevelWnd)
 	{
+		if (GetActiveInventoryWindow())
+		{
+			HideActorMenu();
+		}
+
 		UIChangeLevelWnd->m_game_vertex_id = game_vert_id;
 		UIChangeLevelWnd->m_level_vertex_id = level_vert_id;
 		UIChangeLevelWnd->m_position = pos;
@@ -1229,6 +1234,12 @@ bool CChangeLevelWnd::OnGamepadKeyAction(int id, EUIMessages gamepad_action)
 				OnCancel();
 				return true;
 			}
+		}
+
+		if (is_binded(kQUIT, id))
+		{
+			OnCancel();
+			return true;
 		}
 	}
 	return inherited::OnGamepadKeyAction(id, gamepad_action);
