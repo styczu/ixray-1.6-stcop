@@ -1,5 +1,6 @@
 #include "StdAfx.h"
 #include "UIPdaWnd.h"
+#include "../Actor.h"
 #include "../PDA.h"
 #include "UIPdaAux.h"
 #include "../../xrUI/xrUIXmlParser.h"
@@ -464,12 +465,25 @@ void CUIPdaWnd::SendMessage(CUIWindow* pWnd, s16 msg, void* pData)
 	};
 }
 
+bool CUIPdaWnd::IsPdaPowerDepleted() const
+{
+	CActor* actor = Actor();
+	CPda* pda = actor ? actor->GetPDA() : nullptr;
+	return pda && pda->IsPowerDepleted();
+}
+
 void CUIPdaWnd::Show(bool status)
 {
 	inherited::Show						(status);
 	if(status)
 	{
 		UI().GetUICursor().m_static->SetWidth(UI().GetUICursor().m_width_initial * CHudPdaAnimator::GetPDAScreen_kx());
+		if (IsPdaPowerDepleted())
+		{
+			g_btnHint->Discard();
+			g_statHint->Discard();
+			return;
+		}
 		InventoryUtilities::SendInfoToActor	(PdaActorInfo::Show);
 		UpdateLocationName();
 		UpdateDateTime(true);
@@ -583,6 +597,13 @@ void CUIPdaWnd::SetCaptionWithOptionalLocation(const char* baseText)
 
 void CUIPdaWnd::Update()
 {
+	if (IsPdaPowerDepleted())
+	{
+		g_btnHint->Discard();
+		g_statHint->Discard();
+		return;
+	}
+
 	inherited::Update();
 	if (m_pActiveDialog)
 		m_pActiveDialog->Update();
@@ -865,6 +886,15 @@ void CUIPdaWnd::Draw()
 
 	g_pdaRenderFrame = Device.dwFrame;
 
+	if (IsPdaPowerDepleted())
+	{
+		if (UIMainPdaFrame)
+			UIMainPdaFrame->DrawTexture();
+		if (UINoice)
+			UINoice->Draw();
+		return;
+	}
+
 	inherited::Draw();
 	DrawUpdatedSections();
 	DrawHint();
@@ -1111,7 +1141,8 @@ void RearrangeTabButtons(CUITabControl* pTab)
 
 bool CUIPdaWnd::OnKeyboardAction(int dik, EUIMessages keyboard_action)
 {
-	if (is_binded(kACTIVE_JOBS, dik))
+	if (is_binded(kACTIVE_JOBS, dik)
+		|| (IsPdaPowerDepleted() && (is_binded(kMAP, dik) || is_binded(kCONTACTS, dik))))
 	{
 		if (WINDOW_KEY_PRESSED == keyboard_action)
 		{
@@ -1119,6 +1150,11 @@ bool CUIPdaWnd::OnKeyboardAction(int dik, EUIMessages keyboard_action)
 		}
 
 		return true;
+	}
+
+	if (IsPdaPowerDepleted())
+	{
+		return inherited::OnKeyboardAction(dik, keyboard_action);
 	}
 
 	if (WINDOW_KEY_PRESSED == keyboard_action)
@@ -1160,12 +1196,16 @@ bool CUIPdaWnd::OnGamepadKeyAction(int key, EUIMessages gamepad_action)
 			}
 			case kUI_TAB_LEFT:
 			{
+				if (IsPdaPowerDepleted())
+					return true;
 				ActionRepeaters()->SetActionStarted(this, kUI_TAB_LEFT);
 				UITabControl->PrevTab(true);
 				break;
 			}
 			case kUI_TAB_RIGHT:
 			{
+				if (IsPdaPowerDepleted())
+					return true;
 				ActionRepeaters()->SetActionStarted(this, kUI_TAB_RIGHT);
 				UITabControl->NextTab(true);
 				break;
@@ -1263,7 +1303,10 @@ void CUIPdaWnd::HideDialog()
 		return;
 	}
 
-	m_uiSounds.Play(EPdaUiSound::Close);
+	if (!IsPdaPowerDepleted())
+	{
+		m_uiSounds.Play(EPdaUiSound::Close);
+	}
 
 	CObject* current_entity = Level().CurrentControlEntity();
 
@@ -1334,6 +1377,10 @@ bool CUIPdaWnd::OnMouseAction(float x, float y, EUIMessages mouse_action)
 	if (pda_animator != nullptr)
 	{
 		pda_animator->OnMouseAction(x, y, mouse_action);
+	}
+	if (IsPdaPowerDepleted())
+	{
+		return true;
 	}
 	CUIDialogWnd::OnMouseAction(x, y, mouse_action);
 	return true; //always true because StopAnyMove() == false
