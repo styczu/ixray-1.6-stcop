@@ -47,6 +47,13 @@ void CPda::Load(const char* section)
 	IPowerManager::Load(section, cast_inventory_item());
 }
 
+bool CPda::IsPowerDepleted()
+{
+	return IPowerManager::IsAllow()
+		&& strcmp(m_section_id.c_str(), "device_pda") == 0
+		&& IPowerManager::GetLeftPowerValue() <= 0.f;
+}
+
 void CPda::shedule_Update(u32 dt)
 {
 	inherited::shedule_Update(dt);
@@ -56,39 +63,22 @@ void CPda::shedule_Update(u32 dt)
 		return;
 	}
 
-	// Power concerns only the player's own PDA: every NPC carries a device_pda too, and an
-	// empty one must not close or block the player's. The PDA lifts only the block it set
-	// itself, so blocks from a bloodsucker, a controller or scripts stay.
+	// Power concerns only the player's own PDA: every NPC carries a device_pda too.
+	// A depleted PDA stays openable with a blank screen (CUIPdaWnd) instead of closing
+	// or setting actor->pda_disabled, so Tab task preview and HUD animator blocks stay intact.
 	CActor* actor = Actor();
 	const bool is_actor_pda = actor != nullptr && actor->GetPDA() == this;
 	if (IPowerManager::IsAllow() && is_actor_pda && strcmp(m_section_id.c_str(), "device_pda") == 0)
 	{
 		if (CUIGameCustom* uic = CurrentGameUI())
 		{
-			bool is_shown_pda = uic->PdaMenu()->IsShown();
-			float left_power = IPowerManager::GetLeftPowerValue();
-			IPowerManager::SetEnabled(is_shown_pda);
-			if (is_shown_pda && left_power <= 0)
-			{
-				uic->HidePdaMenu();
-			}
-
-			const bool no_power = left_power <= 0;
-			if (no_power != m_bPowerBlocksPda)
-			{
-				m_bPowerBlocksPda = no_power;
-				actor->set_pda_disabled(no_power);
-			}
+			const bool is_shown_pda = uic->PdaMenu()->IsShown();
+			IPowerManager::SetEnabled(is_shown_pda && !IsPowerDepleted());
 		}
 	}
 	else
 	{
 		IPowerManager::SetEnabled(false);
-		if (m_bPowerBlocksPda && actor != nullptr)
-		{
-			m_bPowerBlocksPda = false;
-			actor->set_pda_disabled(false);
-		}
 	}
 
 
