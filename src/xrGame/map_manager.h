@@ -22,6 +22,7 @@ public:
 	CMapLocation*			AddRelationLocation			(CInventoryOwner* pInvOwner);
 	void					RemoveRelationLocation		(CInventoryOwner* pInvOwner);	
 	CMapLocation*			AddUserLocation				(const shared_str& spot_type, const shared_str& level_name, Fvector position);
+	CMapLocation*			AddPositionLocation			(const shared_str& spot_type, const shared_str& level_name, Fvector position);
 	void					RemoveMapLocation			(const shared_str& spot_type, u16 id);
 	bool					HasMapLocation				(const shared_str& spot_type, u16 id);
 	void					RemoveMapLocationByObjectID (u16 id); //call on destroy object
