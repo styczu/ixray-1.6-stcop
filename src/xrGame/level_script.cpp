@@ -20,6 +20,7 @@
 #include "../xrUI/Widgets/UIDialogWnd.h"
 #include "../xrEngine/date_time.h"
 #include "ai_space.h"
+#include "game_graph.h"
 #include "level_graph.h"
 #include "PHCommander.h"
 #include "PHScriptCall.h"
@@ -445,6 +446,29 @@ void map_add_object_spot(u16 id, const char* spot_type, const char* text)
 	{
 		ml->SetHint(text);
 	}
+}
+
+u16 map_add_position_spot(const char* level_name, float x, float y, float z, const char* spot_type, const char* text)
+{
+	if (!level_name || !*level_name || !spot_type || !*spot_type || !Level().Server)
+	{
+		return u16(-1);
+	}
+	if (ai().get_alife() && !ai().game_graph().header().level_exist(level_name))
+	{
+		return u16(-1);
+	}
+	CMapLocation* ml = Level().MapManager().AddPositionLocation(spot_type, level_name, Fvector().set(x, y, z));
+	if (!ml)
+	{
+		return u16(-1);
+	}
+	if (text && *text)
+	{
+		ml->SetHint(text);
+	}
+	ml->SetSerializable(false);
+	return ml->ObjectID();
 }
 
 void map_add_object_spot_ser(u16 id, const char* spot_type, const char* text)
@@ -1983,6 +2007,7 @@ void CLevel::script_register(lua_State *L)
 
 		def("map_add_object_spot_ser",			map_add_object_spot_ser),
 		def("map_add_object_spot",				map_add_object_spot),
+		def("map_add_position_spot",			map_add_position_spot),
 //-		def("map_add_object_spot_complex",		map_add_object_spot_complex),
 		def("map_remove_object_spot",			map_remove_object_spot),
 		def("map_has_object_spot",				map_has_object_spot),
