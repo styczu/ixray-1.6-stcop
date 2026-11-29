@@ -406,6 +406,7 @@ public:
 
 			void				SetPdaDisabled		(bool b);
 			bool				IsPdaDisabled		();
+			bool				IsPdaPowerDepleted	();
 			void				SetInventoryDisabled(bool b);
 			bool				IsInventoryDisabled	();
 			void				SetUseDisabled(bool b);
