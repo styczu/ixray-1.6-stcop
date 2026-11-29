@@ -35,6 +35,7 @@ enum ELocationFlags
 	eHintEnabled		= (1<<7),
 	eUserDefined		= (1 << 8),
 	eShowOnCompass		= (1 << 9),
+	ePositionSpot		= (1 << 10),
 };
 
 protected:
@@ -96,15 +97,18 @@ protected:
 	CMapSpotPointer*		GetSpotPointer					(CMapSpot* sp);
 	CMapSpot*				GetSpotBorder					(CMapSpot* sp);
 public:
-							CMapLocation					(const char* type, u16 object_id, bool is_user_loc = false);
+							CMapLocation					(const char* type, u16 object_id, bool is_user_loc = false, bool is_position_spot = false);
 	virtual					~CMapLocation					();
 	virtual void			destroy							();
 
 	IC		const char*			GetType				() const		{ return m_type; };
 	Fvector2				SpotSize			();
 	IC bool					IsUserDefined		() const		{ return !!m_flags.test(eUserDefined); }
+	IC bool					IsPositionSpot		() const		{ return !!m_flags.test(ePositionSpot); }
+	IC bool					HasFixedPosition	() const		{ return IsUserDefined() || IsPositionSpot(); }
 	IC void					SetUserDefinedFlag	(bool state)	{ m_flags.set(eUserDefined, state); }
 	void					InitUserSpot		(const shared_str& level_name, const Fvector& pos);
+	void					InitPositionSpot	(const shared_str& level_name, const Fvector& pos);
 	void					HighlightSpot		(bool state, const Fcolor& color);
 
 	IC		bool			HintEnabled						()					{return !!m_flags.test(eHintEnabled);}
