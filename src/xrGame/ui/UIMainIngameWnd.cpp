@@ -1113,6 +1113,13 @@ void CUIMainIngameWnd::ReceiveNews(GAME_NEWS_DATA* news)
 {
 	VERIFY(news->texture_name.size());
 
+	CActor* actor = Actor();
+	CPda* pda = actor ? actor->GetPDA() : nullptr;
+	if (pda && pda->IsPowerDepleted())
+	{
+		return;
+	}
+
 	CurrentGameUI()->m_pMessagesWnd->AddIconedPdaMessage(news);
 	CurrentGameUI()->UpdatePda();
 }
