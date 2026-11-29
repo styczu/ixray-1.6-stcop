@@ -76,6 +76,7 @@ protected:
 	void					SetActiveTabBackground			(const shared_str& sectionId);
 	CUIWindow*				ResolveNativeSubdialog			(const shared_str& resolvedSection);
 	void					ApplyActiveSubdialog			(const shared_str& tabButtonSection, const shared_str& resolvedSection);
+	bool					IsPdaPowerDepleted				() const;
 private:
 	bool m_isSetActiveSubdialog = false;
 	const char* m_onSetActiveSubdialog = {};
