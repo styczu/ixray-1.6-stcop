@@ -74,9 +74,15 @@ void SLocationKey::load(IReader &stream)
 	location->load	(stream);
 }
 
+static void ReleaseOwnedLocationID(CMapLocation* ml, u16 id)
+{
+	if (ml && ml->HasFixedPosition() && Level().Server)
+		Level().Server->FreeID(id, Device.TimerAsync());
+}
+
 void SLocationKey::destroy()
 {
-	if (location && location->IsUserDefined())
+	if (location && location->HasFixedPosition() && Level().Server)
 		Level().Server->FreeID(object_id, 0);
 
 	delete_data(location);
@@ -183,6 +189,22 @@ CMapLocation* CMapManager::AddUserLocation(const shared_str& spot_type, const sh
 	return l;
 }
 
+CMapLocation* CMapManager::AddPositionLocation(const shared_str& spot_type, const shared_str& level_name, Fvector position)
+{
+	if (!Level().Server)
+		return nullptr;
+
+	u16 _id = Level().Server->PerformIDgen(0xffff);
+
+	CMapLocation* l = new CMapLocation(spot_type.c_str(), _id, false, true);
+	l->InitPositionSpot(level_name, position);
+
+	Locations().push_back(SLocationKey(spot_type, _id));
+	Locations().back().location = l;
+
+	return l;
+}
+
 void CMapManager::Destroy(CMapLocation* ml)
 {
 	m_deffered_destroy_queue.push_back(ml);
@@ -199,6 +221,7 @@ void CMapManager::RemoveMapLocation(const shared_str& spot_type, u16 id)
 
 		Level().GameTaskManager()->MapLocationRelcase((*it).location);
 
+		ReleaseOwnedLocationID	((*it).location, (*it).object_id);
 		Destroy					((*it).location);
 		Locations().erase		(it);
 	}
@@ -215,6 +238,7 @@ void CMapManager::RemoveMapLocationByObjectID(u16 id) //call on destroy object
 	{
 		Level().GameTaskManager()->MapLocationRelcase((*it).location);
 
+		ReleaseOwnedLocationID	((*it).location, (*it).object_id);
 		Destroy					((*it).location);
 		Locations().erase		(it);
 
@@ -234,6 +258,7 @@ void CMapManager::RemoveMapLocation(CMapLocation* ml)
 	{
 		Level().GameTaskManager()->MapLocationRelcase((*it).location);
 
+		ReleaseOwnedLocationID	((*it).location, (*it).object_id);
 		Destroy					((*it).location);
 		Locations().erase		(it);
 	}
@@ -390,6 +415,7 @@ void CMapManager::Update()
 	{
 		Level().GameTaskManager()->MapLocationRelcase(Locations().back().location);
 
+		ReleaseOwnedLocationID(Locations().back().location, Locations().back().object_id);
 		Destroy(Locations().back().location);
 		Locations().pop_back();
 	}
