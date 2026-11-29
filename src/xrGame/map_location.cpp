@@ -30,7 +30,7 @@
 #include "Inventory.h"
 #include "HudPdaAnimator.h"
 
-CMapLocation::CMapLocation(const char* type, u16 object_id, bool is_user_loc)
+CMapLocation::CMapLocation(const char* type, u16 object_id, bool is_user_loc, bool is_position_spot)
 {
 	m_flags.zero			();
 
@@ -53,6 +53,10 @@ CMapLocation::CMapLocation(const char* type, u16 object_id, bool is_user_loc)
 	{
 		m_flags.set(eUserDefined, true);
 	}
+	if (is_position_spot)
+	{
+		m_flags.set(ePositionSpot, true);
+	}
 
 	m_objectID				= object_id;
 	m_actual_time			= 0;
@@ -65,7 +69,7 @@ CMapLocation::CMapLocation(const char* type, u16 object_id, bool is_user_loc)
 	m_hasCompassOverride = false;
 	m_compassShadowOverridden = false;
 	m_compassShadow = {};
-	m_owner_se_object = (ai().get_alife() && !IsUserDefined()) ? ai().alife().objects().object(m_objectID, true) : nullptr;
+	m_owner_se_object = (ai().get_alife() && !HasFixedPosition()) ? ai().alife().objects().object(m_objectID, true) : nullptr;
 	m_flags.set				(eHintEnabled, true);
 	LoadSpot				(type, false);
 	
@@ -154,6 +158,36 @@ void CMapLocation::InitUserSpot(const shared_str& level_name, const Fvector& pos
 		if (!ai().game_graph().vertex(m_cached.m_graphID))
 		{
 			R_ASSERT(ai().game_graph().vertex(m_cached.m_graphID));
+		}
+	}
+}
+
+void CMapLocation::InitPositionSpot(const shared_str& level_name, const Fvector& pos)
+{
+	m_cached.m_LevelName = level_name;
+	m_position_global = pos;
+	m_position_on_map.set(pos.x, pos.z);
+	m_cached.m_graphID = GameGraph::_GRAPH_ID(-1);
+	m_cached.m_Position.set(pos.x, pos.z);
+	m_cached.m_Direction.set(0.f, 0.f);
+
+	if (ai().get_alife() && ai().game_graph().header().level_exist(*level_name))
+	{
+		const CGameGraph::SLevel& level = ai().game_graph().header().level(*level_name);
+		float min_dist = flt_max;
+		GameGraph::_GRAPH_ID n = ai().game_graph().header().vertex_count();
+
+		for (GameGraph::_GRAPH_ID i = 0; i < n; ++i)
+		{
+			if (ai().game_graph().vertex(i)->level_id() == level.id())
+			{
+				float distance = ai().game_graph().vertex(i)->level_point().distance_to_sqr(m_position_global);
+				if (distance < min_dist)
+				{
+					min_dist = distance;
+					m_cached.m_graphID = i;
+				}
+			}
 		}
 	}
 }
@@ -447,7 +481,7 @@ void CMapLocation::LoadSpot(const char* type, bool bReload)
 
 Fvector2 CMapLocation::CalcPosition()
 {
-	if (IsUserDefined())
+	if (HasFixedPosition())
 		return m_cached.m_Position;
 
 	Fvector2 pos;
@@ -464,7 +498,7 @@ Fvector2 CMapLocation::CalcPosition()
 	CObject* pObject = Level().Objects.net_Find(m_objectID);
 	if (!pObject)
 	{
-		CSE_ALifeDynamicObject* owner = (ai().get_alife() && !IsUserDefined()) ? ai().alife().objects().object(m_objectID, true) : nullptr;
+		CSE_ALifeDynamicObject* owner = (ai().get_alife() && !HasFixedPosition()) ? ai().alife().objects().object(m_objectID, true) : nullptr;
 		if (owner)
 		{
 			m_position_global = owner->draw_level_position();
@@ -483,7 +517,7 @@ Fvector2 CMapLocation::CalcPosition()
 
 const Fvector2& CMapLocation::CalcDirection()
 {
-	if (IsUserDefined())
+	if (HasFixedPosition())
 		return m_cached.m_Direction;
 
 	if(Level().CurrentViewEntity()&&Level().CurrentViewEntity()->ID()==m_objectID )
@@ -515,7 +549,7 @@ const Fvector2& CMapLocation::CalcDirection()
 
 void CMapLocation::CalcLevelName()
 {
-	if (IsUserDefined())
+	if (HasFixedPosition())
 		return;
 
 	if (m_owner_se_object && ai().get_game_graph())
@@ -562,7 +596,7 @@ bool CMapLocation::Update() //returns actual
 
 		CalcPosition					();
 	}
-	else if (IsUserDefined())
+	else if (HasFixedPosition())
 		m_cached.m_Actuality = true;
 	else
 		m_cached.m_Actuality = false;
@@ -578,7 +612,7 @@ void CMapLocation::UpdateSpot(CUICustomMap* map, CMapSpot* sp )
 {
 	if( map->MapName() == GetLevelName() )
 	{
-		if (!IsUserDefined())
+		if (!HasFixedPosition())
 		{
 			bool b_alife = !!ai().get_alife();
 			if (b_alife && m_flags.test(eHideInOffline) && !m_owner_se_object->m_bOnline)
@@ -628,7 +662,7 @@ void CMapLocation::UpdateSpot(CUICustomMap* map, CMapSpot* sp )
 
 		if (map->IsRectVisible(wnd_rect))
 		{
-			if (!IsUserDefined())
+			if (!HasFixedPosition())
 			{
 				//update heading if needed
 				if (sp->Heading() && !sp->GetConstHeading())
@@ -670,7 +704,7 @@ void CMapLocation::UpdateSpot(CUICustomMap* map, CMapSpot* sp )
 	{
 		GameGraph::_GRAPH_ID		dest_graph_id;
 
-		if (!IsUserDefined() && m_owner_se_object != nullptr)
+		if (!HasFixedPosition() && m_owner_se_object != nullptr)
 		{
 			dest_graph_id = m_owner_se_object->m_tGraphID;
 		}
@@ -682,7 +716,8 @@ void CMapLocation::UpdateSpot(CUICustomMap* map, CMapSpot* sp )
 		map_point_path.clear();
 
 		VERIFY( Actor() );
-		bool res = ai().game_graph().Search(Actor()->ai_location().game_vertex_id(),dest_graph_id, map_point_path,&Actor()->locations().vertex_types());
+		bool res = ai().game_graph().valid_vertex_id(dest_graph_id)
+			&& ai().game_graph().Search(Actor()->ai_location().game_vertex_id(), dest_graph_id, map_point_path, &Actor()->locations().vertex_types());
 
 		if ( res )
 		{
@@ -835,7 +870,7 @@ void CMapLocation::save(IWriter &stream)
 	stream.w_u32	(m_flags.flags);
 	stream.w_stringZ(m_owner_task_id);
 
-	if (IsUserDefined())
+	if (HasFixedPosition())
 	{
 		save_data(m_cached.m_LevelName, stream);
 		save_data(m_cached.m_Position, stream);
@@ -853,7 +888,7 @@ void CMapLocation::load(IReader &stream)
 	stream.r_stringZ(str);
 	m_owner_task_id	= str.c_str();
 
-	if (IsUserDefined())
+	if (HasFixedPosition())
 	{
 		load_data(m_cached.m_LevelName, stream);
 		load_data(m_cached.m_Position, stream);
