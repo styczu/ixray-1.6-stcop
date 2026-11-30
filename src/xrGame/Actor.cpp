@@ -2957,7 +2957,10 @@ void CActor::RenderItemUI()
 		{
 			g_tutorial->OnRender();
 		}
-		if (PdaMenu == TopInputReceiver || (PdaSpot && PdaSpot == TopInputReceiver) || (g_tutorial && g_tutorial->Need3DRender()))
+		// Rozladowane PDA ma wylaczony ekran: bez kursora na czarnym ekranie (kursor mysli nadal steruje animatorem).
+		CPda* ownPda = GetPDA();
+		const bool pdaScreenOff = ownPda && ownPda->IsPowerDepleted();
+		if ((PdaMenu == TopInputReceiver && !pdaScreenOff) || (PdaSpot && PdaSpot == TopInputReceiver) || (g_tutorial && g_tutorial->Need3DRender()))
 		{
 			GetUICursor().OnRender();
 		}
