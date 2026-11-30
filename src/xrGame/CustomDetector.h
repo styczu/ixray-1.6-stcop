@@ -32,6 +32,7 @@ public:
 	void on_b_hud_detach() override;
 	void shedule_Update(u32 dt) override;
 	void TurnDetectorInternal(bool b) final override;
+	bool IsDevicePowerDepleted() override;
 
 	float AfVisibleRadius() const { return m_fAfVisRadius; }
 	float AfDetectRadius() const { return m_fAfDetectRadius; }
