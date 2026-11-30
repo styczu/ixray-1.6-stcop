@@ -70,6 +70,9 @@ public:
 
 	virtual u32	ef_detector_type() const { return 1; }
 
+	// Urzadzenie z rozladowanym zasilaniem (bateria): dobycie gra anm_show_dead i snd_draw_dead, o ile sekcja je ma
+	virtual bool IsDevicePowerDepleted() { return false; }
+
 	bool NeedActivation() const { return m_bNeedActivation; }
 	void RequestActivation() { m_bNeedActivation = true; }
 
