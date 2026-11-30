@@ -4,6 +4,7 @@
 #include "CustomDevice.h"
 #include "Actor.h"
 #include "Inventory.h"
+#include "PDA.h"
 #include "InventoryWeaponSlotLayout.h"
 #include "ui/UIGameCustom.h"
 
@@ -578,7 +579,8 @@ void CHudStateAnimator::OnStateSwitch(u8 state)
 	}break;
 	case eHiding:
 	{
-		if (m_sounds.FindSoundItem("sndHide", false))
+		CPda* depletedPda = cast_pda_animator() ? m_manager->Parent()->GetPDA() : nullptr;
+		if (!(depletedPda && depletedPda->IsPowerDepleted()) && m_sounds.FindSoundItem("sndHide", false))
 		{
 			m_sounds.PlaySound("sndHide", zero_vel, m_manager->Parent(), true);
 		}
