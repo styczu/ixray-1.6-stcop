@@ -6,6 +6,7 @@
 #include "Level.h"
 #include "ElectronicsProblemsManager.h"
 #include "UIPdaWnd.h"
+#include "PDA.h"
 #include "../xrEngine/xr_input.h"
 
 extern bool m_AnimatorForceHideItems;
@@ -247,7 +248,8 @@ void CHudPdaAnimator::OnStateSwitch(u8 state)
 
 		m_manager->SetCurrentAnimator(this);
 
-		if (m_sounds.FindSoundItem("sndDraw", false))
+		CPda* depletedPda = m_manager->Parent()->GetPDA();
+		if (!(depletedPda && depletedPda->IsPowerDepleted()) && m_sounds.FindSoundItem("sndDraw", false))
 		{
 			m_sounds.PlaySound("sndDraw", zero_vel, m_manager->Parent(), true);
 		}
