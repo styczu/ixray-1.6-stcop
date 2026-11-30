@@ -8,8 +8,30 @@
 #include "UIPdaWnd.h"
 #include "PDA.h"
 #include "../xrEngine/xr_input.h"
+#include "../xrEngine/xr_ioc_cmd.h"
+#include "../xrEngine/XR_IOConsole.h"
 
 extern bool m_AnimatorForceHideItems;
+
+// Addon option (pda3d_ui_without_zoom console command, ixr_options), not saved in user.ltx.
+// 0 (default): the PDA window takes mouse and wheel only while zoomed (RMB), otherwise the mouse looks around.
+// 1: the window works also without zoom (cursor, clicks, wheel); free look is lost while the 3D PDA is out (not with a depleted PDA).
+int g_pda3dUiWithoutZoom = 0;
+
+namespace
+{
+	class CCC_PdaOption : public CCC_Integer
+	{
+	public:
+		CCC_PdaOption(const char* N, int* V, int Min, int Max) : CCC_Integer(N, V, Min, Max) {}
+		void Save(IWriter*) override {}
+	};
+}
+
+void RegisterPdaAnimatorConsoleCommands()
+{
+	CMD4(CCC_PdaOption, "pda3d_ui_without_zoom", &g_pda3dUiWithoutZoom, 0, 1);
+}
 
 CHudPdaAnimator::CHudPdaAnimator(CHudAnimatorManager* manager, const shared_str& section) : CHudStateAnimator(manager)
 {
@@ -65,7 +87,10 @@ void CHudPdaAnimator::Update()
 	{
 		if (ui->PdaMenu()->IsShown())
 		{
-			ui->PdaMenu()->Enable(m_bIsEnabled && IsScreenOn());
+			// A depleted PDA has a dead black screen without a cursor: the option must not take the mouse from the camera.
+			CPda* ownPda = m_manager->Parent()->GetPDA();
+			const bool depleted = ownPda && ownPda->IsPowerDepleted();
+			ui->PdaMenu()->Enable((m_bIsEnabled || (g_pda3dUiWithoutZoom && !depleted)) && IsScreenOn());
 			ui->PdaMenu()->Update();
 		}
 	}
