@@ -23,6 +23,11 @@ void CCustomDevice::LoadSounds(const char* section)
 
 	m_sounds.LoadSound(section, "snd_draw", "sndShow");
 	m_sounds.LoadSound(section, "snd_holster", "sndHide");
+
+	if (pSettings->line_exist(section, "snd_draw_dead"))
+	{
+		m_sounds.LoadSound(section, "snd_draw_dead", "sndShowDead");
+	}
 }
 
 bool CCustomDevice::net_Spawn(CSE_Abstract* DC)
@@ -328,8 +333,13 @@ void CCustomDevice::OnStateSwitch(u8 S)
 	case eShowing:
 	{
 		g_player_hud->attach_item(this);
-		m_sounds.PlaySound("sndShow", Fvector().set(0, 0, 0), this, true, false);
-		PlayHUDMotion(m_bFastAnimMode ? "anm_show_fast" : "anm_show", EHudMixType::eNoMix, S);
+
+		// Rozladowany detektor: osobne dobycie (tylko zwykle, nie szybkie) i dzwiek, gdy sekcje je definiuja
+		const bool dead_draw = !m_bFastAnimMode && IsDevicePowerDepleted() && HudAnimationExist("anm_show_dead");
+		const bool dead_sound = dead_draw && pSettings->line_exist(cNameSect(), "snd_draw_dead");
+
+		m_sounds.PlaySound(dead_sound ? "sndShowDead" : "sndShow", Fvector().set(0, 0, 0), this, true, false);
+		PlayHUDMotion(dead_draw ? "anm_show_dead" : (m_bFastAnimMode ? "anm_show_fast" : "anm_show"), EHudMixType::eNoMix, S);
 		SetPending(true);
 	}break;
 	case eHiding:
