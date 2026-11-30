@@ -1303,6 +1303,12 @@ bool CScriptGameObject::IsPdaPowerDepleted()
 	return false;
 }
 
+bool CScriptGameObject::IsDevicePowerDepleted()
+{
+	CCustomDevice* device = object().cast_custom_device();
+	return device && device->IsDevicePowerDepleted();
+}
+
 void CScriptGameObject::SetInventoryDisabled(bool value)
 {
 	if (CActor* actor = object().cast_actor())
