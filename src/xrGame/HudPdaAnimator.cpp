@@ -32,6 +32,9 @@ void CHudPdaAnimator::Load()
 
 	m_fBlowoutLevel = READ_IF_EXISTS(pSettings, r_float, m_section, "blowout_anim_level", 1000.0f);
 	m_fZoomRotateTime = READ_IF_EXISTS(pSettings, r_float, m_section, "zoom_rotate_time", 0.25f);
+	// Seconds from the start of the draw / holster motion at which the screen lights up / goes dark (the power button press).
+	m_fScreenOnDelay = READ_IF_EXISTS(pSettings, r_float, m_section, "screen_on_delay", 0.0f);
+	m_fScreenOffDelay = READ_IF_EXISTS(pSettings, r_float, m_section, "screen_off_delay", -1.0f);
 
 	//m_base_inertion = m_current_inertion;
 
@@ -62,7 +65,7 @@ void CHudPdaAnimator::Update()
 	{
 		if (ui->PdaMenu()->IsShown())
 		{
-			ui->PdaMenu()->Enable(m_bIsEnabled);
+			ui->PdaMenu()->Enable(m_bIsEnabled && IsScreenOn());
 			ui->PdaMenu()->Update();
 		}
 	}
@@ -218,8 +221,35 @@ void CHudPdaAnimator::OnAnimationEnd(u8 state)
 	}
 }
 
+bool CHudPdaAnimator::IsScreenOn() const
+{
+	if (m_fScreenOnDelay <= 0.0f && m_fScreenOffDelay < 0.0f)
+	{
+		return true;
+	}
+
+	const float elapsed = static_cast<float>(CurrStateTime()) / 1000.0f;
+	switch (GetState())
+	{
+	case eShowing:
+		return elapsed >= m_fScreenOnDelay;
+	case eHiding:
+		return m_bScreenOnAtHide && (m_fScreenOffDelay < 0.0f || elapsed < m_fScreenOffDelay);
+	case eHidden:
+		return false;
+	default:
+		return true;
+	}
+}
+
 void CHudPdaAnimator::OnStateSwitch(u8 state)
 {
+	if (state == eHiding)
+	{
+		// Hiding a PDA whose screen never lit up (draw interrupted) must not flash it on.
+		m_bScreenOnAtHide = IsScreenOn();
+	}
+
 	m_current_state = state;
 
 	if (state != eIdle)
