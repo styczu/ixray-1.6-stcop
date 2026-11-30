@@ -141,6 +141,11 @@ void CCustomDetector::OnH_B_Independent(bool just_before_destroy)
 	m_artefacts.clear();
 }
 
+bool CCustomDetector::IsDevicePowerDepleted()
+{
+	return IPowerManager::IsAllow() && IPowerManager::GetLeftPowerValue() <= 0.f;
+}
+
 void CCustomDetector::TurnDetectorInternal(bool b)
 {
 	m_bWorking = b && (!IPowerManager::IsAllow() || IPowerManager::GetLeftPowerValue() > 0.0f);
