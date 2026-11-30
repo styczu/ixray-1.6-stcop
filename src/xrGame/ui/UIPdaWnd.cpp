@@ -474,6 +474,21 @@ bool CUIPdaWnd::IsPdaPowerDepleted() const
 	return pda && pda->IsPowerDepleted();
 }
 
+// Dark screen = no power, or the 3D PDA animator has not lit the screen yet / has already put it out (draw and holster motions).
+bool CUIPdaWnd::IsPdaScreenDark() const
+{
+	if (IsPdaPowerDepleted())
+	{
+		return true;
+	}
+
+	CObject* current_entity = Level().CurrentControlEntity();
+	CActor* actor = current_entity ? current_entity->cast_actor() : nullptr;
+	CHudAnimatorManager* hud_animator = actor ? actor->HudAnimator() : nullptr;
+	CHudPdaAnimator* pda_animator = hud_animator ? hud_animator->PdaAnimator() : nullptr;
+	return pda_animator && !pda_animator->IsScreenOn();
+}
+
 void CUIPdaWnd::Show(bool status)
 {
 	inherited::Show						(status);
@@ -917,7 +932,7 @@ void CUIPdaWnd::Draw()
 
 	g_pdaRenderFrame = Device.dwFrame;
 
-	if (IsPdaPowerDepleted())
+	if (IsPdaScreenDark())
 	{
 		if (UIMainPdaFrame)
 			UIMainPdaFrame->DrawTexture();
