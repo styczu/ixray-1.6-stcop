@@ -17,6 +17,8 @@ extern bool m_AnimatorForceHideItems;
 // 0 (default): the PDA window takes mouse and wheel only while zoomed (RMB), otherwise the mouse looks around.
 // 1: the window works also without zoom (cursor, clicks, wheel); free look is lost while the 3D PDA is out (not with a depleted PDA).
 int g_pda3dUiWithoutZoom = 0;
+// Addon option (pda3d_key_zoom console command). 1: the PDA key zooms the PDA in and out instead of putting it away.
+int g_pda3dKeyZoom = 0;
 
 namespace
 {
@@ -31,6 +33,7 @@ namespace
 void RegisterPdaAnimatorConsoleCommands()
 {
 	CMD4(CCC_PdaOption, "pda3d_ui_without_zoom", &g_pda3dUiWithoutZoom, 0, 1);
+	CMD4(CCC_PdaOption, "pda3d_key_zoom", &g_pda3dKeyZoom, 0, 1);
 }
 
 CHudPdaAnimator::CHudPdaAnimator(CHudAnimatorManager* manager, const shared_str& section) : CHudStateAnimator(manager)
@@ -246,6 +249,17 @@ void CHudPdaAnimator::OnAnimationEnd(u8 state)
 	}
 }
 
+bool CHudPdaAnimator::IsPdaKeyZoomActive()
+{
+	if (!g_pda3dKeyZoom || GetState() == eHiding || GetState() == eHidden)
+	{
+		return false;
+	}
+
+	CPda* ownPda = m_manager->Parent()->GetPDA();
+	return !(ownPda && ownPda->IsPowerDepleted());
+}
+
 bool CHudPdaAnimator::IsScreenOn() const
 {
 	if (m_fScreenOnDelay <= 0.0f && m_fScreenOffDelay < 0.0f)
@@ -273,6 +287,7 @@ void CHudPdaAnimator::OnStateSwitch(u8 state)
 	{
 		// Hiding a PDA whose screen never lit up (draw interrupted) must not flash it on.
 		m_bScreenOnAtHide = IsScreenOn();
+		m_bZoomPending = false; // a zoom queued during the draw must not zoom the next draw
 	}
 
 	m_current_state = state;
