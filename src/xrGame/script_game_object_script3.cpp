@@ -222,6 +222,7 @@ class_<CScriptGameObject> script_register_game_object2(class_<CScriptGameObject>
 		.def("set_pda_disabled",			&CScriptGameObject::SetPdaDisabled)
 		.def("is_pda_disabled",				&CScriptGameObject::IsPdaDisabled)
 		.def("is_pda_power_depleted",		&CScriptGameObject::IsPdaPowerDepleted)
+		.def("is_device_power_depleted",	&CScriptGameObject::IsDevicePowerDepleted)
 		.def("set_inventory_disabled",		&CScriptGameObject::SetInventoryDisabled)
 		.def("is_inventory_disabled",		&CScriptGameObject::IsInventoryDisabled)
 		.def("set_use_disabled",			&CScriptGameObject::SetUseDisabled)
