@@ -26,6 +26,9 @@ public:
 	bool SwitchZoom();
 	virtual bool CanSprint() const override { return m_bCanSprint && !m_bIsZoomed && (GetState() == eIdle || GetState() == eSprintStart); }
 	bool IsZoomed() const { return m_bIsZoomed; }
+	// False while the PDA screen is dark: before screen_on_delay seconds of the draw motion have passed and after
+	// screen_off_delay seconds of the holster motion. Always true when the section sets neither key.
+	bool IsScreenOn() const;
 
 	virtual bool InputKeyPress(int cmd) override;
 
@@ -53,6 +56,9 @@ protected:
 	bool m_bIsZoomed = false;
 	bool m_bIsEnabled = false;
 	bool m_bZoomPending = false;
+	float m_fScreenOnDelay = 0.0f;
+	float m_fScreenOffDelay = -1.0f;
+	bool m_bScreenOnAtHide = true;
 
 	InertionData m_base_inertion;
 	InertionData m_zoom_inertion;
