@@ -3116,6 +3116,9 @@ void CCC_RegisterCommands()
 	extern void RegisterDevicePowerConsoleCommands();
 	RegisterDevicePowerConsoleCommands();
 
+	extern void RegisterPdaAnimatorConsoleCommands();
+	RegisterPdaAnimatorConsoleCommands();
+
 #ifdef DEBUG
 	extern bool g_ai_dbg_sight;
 	CMD2(CCC_Boolean, "ai_dbg_sight", &g_ai_dbg_sight);

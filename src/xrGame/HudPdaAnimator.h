@@ -59,6 +59,7 @@ protected:
 	float m_fScreenOnDelay = 0.0f;
 	float m_fScreenOffDelay = -1.0f;
 	bool m_bScreenOnAtHide = true;
+	int m_iLastUiWithoutZoomMode = 0;
 
 	InertionData m_base_inertion;
 	InertionData m_zoom_inertion;
