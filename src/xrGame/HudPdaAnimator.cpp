@@ -20,6 +20,8 @@ extern bool m_AnimatorForceHideItems;
 // 2: hold Left Alt to operate the PDA without zoom (release returns mouse to camera; wpn_zoom_alter still toggles).
 // 3: hold Left Shift to operate the PDA without zoom (same as 2, with Left Shift).
 int g_pda3dUiWithoutZoom = 0;
+// Addon option (pda3d_key_zoom console command). 1: the PDA key zooms the PDA in and out instead of putting it away.
+int g_pda3dKeyZoom = 0;
 
 namespace
 {
@@ -34,6 +36,7 @@ namespace
 void RegisterPdaAnimatorConsoleCommands()
 {
 	CMD4(CCC_PdaOption, "pda3d_ui_without_zoom", &g_pda3dUiWithoutZoom, 0, 3);
+	CMD4(CCC_PdaOption, "pda3d_key_zoom", &g_pda3dKeyZoom, 0, 1);
 }
 
 CHudPdaAnimator::CHudPdaAnimator(CHudAnimatorManager* manager, const shared_str& section) : CHudStateAnimator(manager)
@@ -268,6 +271,17 @@ void CHudPdaAnimator::OnAnimationEnd(u8 state)
 	}
 }
 
+bool CHudPdaAnimator::IsPdaKeyZoomActive()
+{
+	if (!g_pda3dKeyZoom || GetState() == eHiding || GetState() == eHidden)
+	{
+		return false;
+	}
+
+	CPda* ownPda = m_manager->Parent()->GetPDA();
+	return !(ownPda && ownPda->IsPowerDepleted());
+}
+
 bool CHudPdaAnimator::IsScreenOn() const
 {
 	if (m_fScreenOnDelay <= 0.0f && m_fScreenOffDelay < 0.0f)
@@ -299,6 +313,7 @@ void CHudPdaAnimator::OnStateSwitch(u8 state)
 		}
 		// Hiding a PDA whose screen never lit up (draw interrupted) must not flash it on.
 		m_bScreenOnAtHide = IsScreenOn();
+		m_bZoomPending = false; // a zoom queued during the draw must not zoom the next draw
 		if (auto ui = CurrentGameUI())
 		{
 			ui->PdaMenu()->Enable(false);
@@ -414,6 +429,7 @@ void CHudPdaAnimator::StopAnimator()
 	m_bNeedBlowoutAnim = false;
 	m_bIsZoomed = false;
 	m_bIsEnabled = false;
+	m_bZoomPending = false;
 
 	if (g_pGameLevel != nullptr)
 	{
@@ -495,6 +511,11 @@ bool CHudPdaAnimator::TryPlayAnimIdle()
 
 bool CHudPdaAnimator::SwitchZoom()
 {
+	if (GetState() == eHiding || GetState() == eHidden)
+	{
+		return false;
+	}
+
 	if (GetState() != eIdle)
 	{
 		m_bZoomPending = true;

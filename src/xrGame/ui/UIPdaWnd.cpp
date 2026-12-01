@@ -1187,6 +1187,24 @@ void RearrangeTabButtons(CUITabControl* pTab)
 
 bool CUIPdaWnd::OnKeyboardAction(int dik, EUIMessages keyboard_action)
 {
+	if (is_binded(kACTIVE_JOBS, dik) || is_binded(kMAP, dik) || is_binded(kCONTACTS, dik))
+	{
+		// pda3d_key_zoom: the PDA key zooms the 3D PDA in and out (Esc puts it away). The unzoomed window is disabled and
+		// does not get keys, CUIGameSP::OnAction handles that case.
+		CObject* current_entity = Level().CurrentControlEntity();
+		CActor* actor = current_entity ? current_entity->cast_actor() : nullptr;
+		CHudAnimatorManager* hud_animator = actor ? actor->HudAnimator() : nullptr;
+		CHudPdaAnimator* pda_animator = hud_animator ? hud_animator->PdaAnimator() : nullptr;
+		if (pda_animator && pda_animator->IsPdaKeyZoomActive())
+		{
+			if (WINDOW_KEY_PRESSED == keyboard_action)
+			{
+				pda_animator->SwitchZoom();
+			}
+			return true;
+		}
+	}
+
 	if (is_binded(kACTIVE_JOBS, dik)
 		|| (IsPdaPowerDepleted() && (is_binded(kMAP, dik) || is_binded(kCONTACTS, dik))))
 	{
