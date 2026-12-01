@@ -280,7 +280,8 @@ bool CUIGameCustom::ShowActorMenu()
 		}
 		else
 		{
-			HidePdaMenu();
+			if (m_PdaMenu && m_PdaMenu->IsShown())
+				m_PdaMenu->HideDialogImmediate();
 			CInventoryOwner* pIOActor	= Level().CurrentViewEntity() != nullptr ? Level().CurrentViewEntity()->cast_inventory_owner() : nullptr;
 			VERIFY(pIOActor);
 			m_ActorMenu->SetActor(pIOActor);
@@ -294,7 +295,8 @@ bool CUIGameCustom::ShowActorMenu()
 			m_InventoryMenu->HideDialog();
 		else
 		{
-			HidePdaMenu();
+			if (m_PdaMenu && m_PdaMenu->IsShown())
+				m_PdaMenu->HideDialogImmediate();
 			m_InventoryMenu->ShowDialog(true);
 		}
 	}
@@ -389,7 +391,8 @@ bool CUIGameCustom::ShowRadialMenuWeapon()
 	if (!m_RadialMenuWeapon->isInitialized)
 		return false;
 
-	HidePdaMenu();
+	if (m_PdaMenu && m_PdaMenu->IsShown())
+		m_PdaMenu->HideDialogImmediate();
 	HideActorMenu();
 	m_RadialMenuWeapon->ShowDialog(true);
 	return true;
@@ -451,7 +454,8 @@ void CUIGameCustom::StartTalk(bool disable_break)
 void CUIGameCustom::HideShownDialogs()
 {
 	HideActorMenu();
-	HidePdaMenu();
+	if (m_PdaMenu && m_PdaMenu->IsShown())
+		m_PdaMenu->HideDialogImmediate();
 	if (SleepWnd && SleepWnd->IsShown())
 		SleepWnd->HideDialog();
 	CUIDialogWnd* mir = TopInputReceiver();
@@ -538,6 +542,8 @@ void CUIGameCustom::UnLoad()
 	xr_delete					(m_TradeMenu);
 	xr_delete					(m_UpgradeMenu);
 	xr_delete					(TalkMenu);
+	if (m_PdaMenu && m_PdaMenu->IsShown())
+		m_PdaMenu->HideDialogImmediate();
 	xr_delete					(m_PdaMenu);
 	xr_delete					(m_window);
 	xr_delete					(UIMainIngameWnd);
