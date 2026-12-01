@@ -602,6 +602,10 @@ bool CHudPdaAnimator::InputKeyPress(int cmd)
 	{
 		case kWPN_ZOOM:
 		{
+			if (g_pda3dKeyZoom && !pInput->GetControllerMode())
+			{
+				return false;
+			}
 			return SwitchZoom();
 			break;
 		}
