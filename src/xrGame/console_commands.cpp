@@ -2877,6 +2877,8 @@ void CCC_RegisterCommands()
 	CMD4(CCC_ActorConditionFloat, "actor_overweight_speed_start_k", [](CActorCondition& c) -> float& { return c.m_fOverweightSpeedStartK; }, 0.0f, 10.0f);
 	CMD4(CCC_ActorConditionFloat, "actor_overweight_speed_curve", [](CActorCondition& c) -> float& { return c.m_fOverweightSpeedCurve; }, 0.1f, 10.0f);
 	CMD4(CCC_ActorConditionFloat, "actor_overweight_cost_k", [](CActorCondition& c) -> float& { return c.m_fOverweightCostK; }, 0.0f, 1.0f);
+	// actor-intoxication-tuning: [actor_condition] intoxication_v (per game second, negative = decay).
+	CMD4(CCC_ActorConditionFloat, "actor_intoxication_v", [](CActorCondition& c) -> float& { return c.Intoxication.Variability; }, -0.01f, 0.0f);
 
 #ifndef MASTER_GOLD
 	CMD1(CCC_JumpToLevel, "jump_to_level");
