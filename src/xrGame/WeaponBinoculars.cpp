@@ -10,6 +10,9 @@
 #include "WeaponBinocularsVision.h"
 #include "object_broker.h"
 #include "Inventory.h"
+#include "HUDManager.h"
+#include "../../xrUI/UIFontDefines.h"
+#include "../../xrUI/ui_base.h"
 
 void CWeaponBinoculars::Load(const char* section)
 {
@@ -68,6 +71,10 @@ static float LastBinocZoomFactor = 0.0f;
 // A level changed with ZoomInc/ZoomDec is kept only until the binoculars are put away.
 int g_binocZoomLevel = -1;
 
+// Addon option (binoc_range console command, ixr_options), not saved in user.ltx.
+// 1: distance to the crosshair target is shown under the crosshair while zoomed in. 0 (default): off.
+int g_binocRange = 0;
+
 void RegisterBinocularsZoomConsoleCommands()
 {
 	class CCC_BinocOption : public CCC_Integer
@@ -77,6 +84,7 @@ void RegisterBinocularsZoomConsoleCommands()
 		void Save(IWriter*) override {}
 	};
 	CMD4(CCC_BinocOption, "binoc_zoom_level", &g_binocZoomLevel, -1, 3);
+	CMD4(CCC_BinocOption, "binoc_range", &g_binocRange, 0, 1);
 }
 
 void CWeaponBinoculars::OnStateSwitch(u8 S)
@@ -178,8 +186,41 @@ bool CWeaponBinoculars::render_item_ui_query()
 	return b_is_active_item && H_Parent() && IsZoomed() && !IsRotatingToZoom();
 }
 
+// Distance to whatever the crosshair points at, shown under the crosshair.
+// CHUDTarget keeps range = far_plane * 0.99 when the ray hits nothing, so a
+// miss is detected by the empty rq_result and shown as a dash.
+static void DrawBinocularsRange()
+{
+	const collide::rq_result& RQ = HUD().GetCurrentRayQuery();
+	const bool hit = RQ.O != nullptr || RQ.element >= 0;
+
+	string32 text;
+	if (hit)
+	{
+		xr_sprintf(text, "%d m", iFloor(RQ.range + 0.5f));
+	}
+	else
+	{
+		xr_strcpy(text, "---");
+	}
+
+	CGameFont* font = UI().Font().GetFont(LETTERICA18_FONT_NAME);
+	Fvector2 pos;
+	pos.set(UI_BASE_WIDTH / 2.0f, UI_BASE_HEIGHT / 2.0f + 40.0f);
+	UI().ClientToScreenScaled(pos);
+	font->SetColor(0xFFFFFFFF);
+	font->SetAligment(CGameFont::alCenter);
+	font->Out(pos.x, pos.y, "%s", text);
+	font->OnRender();
+}
+
 void CWeaponBinoculars::render_item_ui()
 {
+	if (g_binocRange)
+	{
+		DrawBinocularsRange();
+	}
+
 	if (m_bVision)
 	{
 		if (TBinocularsVision* Vision = GetComponent<TBinocularsVision>())
