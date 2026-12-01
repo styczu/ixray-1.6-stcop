@@ -134,6 +134,7 @@ public:
 			CUITabControl*	GetTabControl		()					{return UITabControl;};
 	
 			virtual void HideDialog() override;
+			void			HideDialogImmediate	();
 
 			void			SetActiveSubdialog	(const shared_str& section);
 			void			SetActiveSubdialog_script(const char* section)				{ SetActiveSubdialog((const shared_str&)section); };
