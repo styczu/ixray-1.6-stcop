@@ -18,6 +18,7 @@
 #include "../xrEngine/string_table.h"
 #include "ui/UIActorMenu.h"
 #include "ui/UIPdaWnd.h"
+#include "HudPdaAnimator.h"
 #include "ui/UIMessageBox.h"
 
 
@@ -153,6 +154,18 @@ bool CUIGameSP::IR_UIOnKeyboardPress(int dik)
 	return false;
 }
 
+// pda3d_key_zoom: with the 3D PDA out, the PDA key zooms it in and out instead of putting it away (Esc does that).
+static bool PdaKeyZoomsPda(CActor* actor, bool pdaShown)
+{
+	CHudPdaAnimator* pda_animator = actor->HudAnimator() ? actor->HudAnimator()->PdaAnimator() : nullptr;
+	if (pdaShown && pda_animator && pda_animator->IsPdaKeyZoomActive())
+	{
+		pda_animator->SwitchZoom();
+		return true;
+	}
+	return false;
+}
+
 void CUIGameSP::OnAction(CActor* actor, EGameActions action)
 {
 	switch (action)
@@ -161,6 +174,10 @@ void CUIGameSP::OnAction(CActor* actor, EGameActions action)
 	{
 		if (!actor->pda_disabled())
 		{
+			if (PdaKeyZoomsPda(actor, PdaMenu()->IsShown()))
+			{
+				break;
+			}
 			if (actor->HudAnimator()->PdaAnimator() != nullptr)
 			{
 				actor->HudAnimator()->PdaAnimator()->SwitchAnimator();
@@ -189,7 +206,7 @@ void CUIGameSP::OnAction(CActor* actor, EGameActions action)
 					ShowPdaMenu();
 				}
 			}
-			else
+			else if (!PdaKeyZoomsPda(actor, true))
 			{
 				HidePdaMenu();
 			}
@@ -213,7 +230,7 @@ void CUIGameSP::OnAction(CActor* actor, EGameActions action)
 					ShowPdaMenu();
 				}
 			}
-			else
+			else if (!PdaKeyZoomsPda(actor, true))
 			{
 				HidePdaMenu();
 			}
