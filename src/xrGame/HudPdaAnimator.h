@@ -29,6 +29,9 @@ public:
 	// False while the PDA screen is dark: before screen_on_delay seconds of the draw motion have passed and after
 	// screen_off_delay seconds of the holster motion. Always true when the section sets neither key.
 	bool IsScreenOn() const;
+	// True when the PDA key (kACTIVE_JOBS / kMAP / kCONTACTS) pressed with the PDA out must zoom it instead of putting it away
+	// (pda3d_key_zoom): not while hiding and not with a depleted PDA. The PDA is then put away with Esc.
+	bool IsPdaKeyZoomActive();
 
 	virtual bool InputKeyPress(int cmd) override;
 
