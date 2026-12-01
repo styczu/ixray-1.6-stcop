@@ -21,6 +21,7 @@ public:
 
 	virtual void	OnZoomIn			();
 	virtual void	OnZoomOut			();
+	virtual void	OnStateSwitch		(u8 S) override;
 	virtual	void	ZoomInc				();
 	virtual	void	ZoomDec				();
 	virtual void	net_Destroy			();
