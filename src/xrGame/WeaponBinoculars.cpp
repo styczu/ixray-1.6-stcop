@@ -2,6 +2,8 @@
 #include "WeaponBinoculars.h"
 
 #include "../xrEngine/xr_level_controller.h"
+#include "../xrEngine/xr_ioc_cmd.h"
+#include "../xrEngine/XR_IOConsole.h"
 
 #include "Level.h"
 #include "../../xrUI/Widgets/UIFrameWindow.h"
@@ -59,6 +61,34 @@ void GetZoomData(const float scope_factor, float& delta, float& min_zoom_factor)
 
 static float LastBinocZoomFactor = 0.0f;
 
+// Addon option (binoc_zoom_level console command, ixr_options), not saved in user.ltx.
+// Magnification when the binoculars are zoomed in after being drawn:
+// -1 (default): original behavior, the last ZoomInc/ZoomDec level is kept across draws.
+// 0: minimum magnification (widest FOV) ... 3: maximum magnification (GetZoomData has 3 steps).
+// A level changed with ZoomInc/ZoomDec is kept only until the binoculars are put away.
+int g_binocZoomLevel = -1;
+
+void RegisterBinocularsZoomConsoleCommands()
+{
+	class CCC_BinocOption : public CCC_Integer
+	{
+	public:
+		CCC_BinocOption(const char* N, int* V, int Min, int Max) : CCC_Integer(N, V, Min, Max) {}
+		void Save(IWriter*) override {}
+	};
+	CMD4(CCC_BinocOption, "binoc_zoom_level", &g_binocZoomLevel, -1, 3);
+}
+
+void CWeaponBinoculars::OnStateSwitch(u8 S)
+{
+	inherited::OnStateSwitch(S);
+
+	if (S == eShowing && g_binocZoomLevel >= 0)
+	{
+		LastBinocZoomFactor = 0.0f;
+	}
+}
+
 void CWeaponBinoculars::OnZoomIn()
 {
 	if (H_Parent() && !IsZoomed())
@@ -70,17 +100,22 @@ void CWeaponBinoculars::OnZoomIn()
 
 	inherited::OnZoomIn();
 
+	float delta, min_zoom_factor;
+	GetZoomData(m_zoom_params.m_fScopeZoomFactor, delta, min_zoom_factor);
+
 	if (LastBinocZoomFactor)
 	{
 		m_fRTZoomFactor = LastBinocZoomFactor;
+	}
+	else if (g_binocZoomLevel >= 0)
+	{
+		// min_zoom_factor is the widest FOV, i.e. the minimum magnification.
+		m_fRTZoomFactor = min_zoom_factor - delta * g_binocZoomLevel;
 	}
 	else
 	{
 		m_fRTZoomFactor = CurrentZoomFactor();
 	}
-
-	float delta, min_zoom_factor;
-	GetZoomData(m_zoom_params.m_fScopeZoomFactor, delta, min_zoom_factor);
 	clamp(m_fRTZoomFactor, m_zoom_params.m_fScopeZoomFactor, min_zoom_factor);
 	SetZoomFactor(m_fRTZoomFactor);
 }
