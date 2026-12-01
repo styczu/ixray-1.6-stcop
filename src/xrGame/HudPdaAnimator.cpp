@@ -65,7 +65,8 @@ void CHudPdaAnimator::Update()
 	{
 		if (ui->PdaMenu()->IsShown())
 		{
-			ui->PdaMenu()->Enable(m_bIsEnabled && IsScreenOn());
+			const bool canUseUi = GetState() != eHiding && GetState() != eHidden && IsScreenOn();
+			ui->PdaMenu()->Enable(m_bIsEnabled && canUseUi);
 			ui->PdaMenu()->Update();
 		}
 	}
@@ -246,8 +247,16 @@ void CHudPdaAnimator::OnStateSwitch(u8 state)
 {
 	if (state == eHiding)
 	{
+		if (m_current_state == eHiding)
+		{
+			return;
+		}
 		// Hiding a PDA whose screen never lit up (draw interrupted) must not flash it on.
 		m_bScreenOnAtHide = IsScreenOn();
+		if (auto ui = CurrentGameUI())
+		{
+			ui->PdaMenu()->Enable(false);
+		}
 	}
 
 	m_current_state = state;
@@ -357,6 +366,17 @@ void CHudPdaAnimator::StopAnimator()
 	m_bNeedBlowoutAnim = false;
 	m_bIsZoomed = false;
 	m_bIsEnabled = false;
+
+	if (g_pGameLevel != nullptr)
+	{
+		if (auto ui = CurrentGameUI())
+		{
+			if (ui->PdaMenu() && ui->PdaMenu()->IsShown())
+			{
+				ui->PdaMenu()->HideDialog();
+			}
+		}
+	}
 }
 
 ENGINE_API extern float psHUD_FOV_def;
