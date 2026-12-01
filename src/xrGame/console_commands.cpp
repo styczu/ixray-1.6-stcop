@@ -2690,6 +2690,8 @@ void CCC_RegisterCommands()
 	CMD3(CCC_Mask32, "g_backrun", &psActorFlags, AF_RUN_BACKWARD);
 
 	CMD4(CCC_Integer, "g_cam_fp_zoom", &m_look_cam_fp_zoom, 0, 1);
+	extern void RegisterBinocularsZoomConsoleCommands();
+	RegisterBinocularsZoomConsoleCommands();
 
 	// alife
 #ifdef DEBUG
