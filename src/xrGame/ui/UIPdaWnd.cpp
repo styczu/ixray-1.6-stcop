@@ -1342,7 +1342,47 @@ bool CUIPdaWnd::OnGamepadKeyHold(int key)
 	return inherited::OnGamepadKeyHold(key);
 }
 
+static CHudPdaAnimator* GetActorPdaAnimator()
+{
+	CObject* current_entity = Level().CurrentControlEntity();
+	CActor* actor = current_entity ? current_entity->cast_actor() : nullptr;
+	CHudAnimatorManager* hud_animator = actor ? actor->HudAnimator() : nullptr;
+	return hud_animator ? hud_animator->PdaAnimator() : nullptr;
+}
+
 void CUIPdaWnd::HideDialog()
+{
+	if (!IsShown())
+	{
+		return;
+	}
+
+	CHudPdaAnimator* pda_animator = GetActorPdaAnimator();
+	if (pda_animator != nullptr
+		&& pda_animator->GetState() != CHudStateAnimator::EAnimatorStates::eHidden)
+	{
+		// Keep the dialog shown during the 3D holster animation so CActor::RenderItemUI keeps drawing
+		// the screen until screen_off_delay turns it dark; OnAnimationEnd / StopAnimator finishes closing it.
+		if (pda_animator->GetState() != CHudStateAnimator::EAnimatorStates::eHiding)
+		{
+			pda_animator->SetState(CHudStateAnimator::EAnimatorStates::eHiding);
+		}
+		Enable(false);
+		return;
+	}
+
+	if (!IsPdaPowerDepleted())
+	{
+		m_uiSounds.Play(EPdaUiSound::Close);
+	}
+
+	if (CDialogHolder* holder = GetHolder())
+	{
+		holder->StopDialog(this);
+	}
+}
+
+void CUIPdaWnd::HideDialogImmediate()
 {
 	if (!IsShown())
 	{
@@ -1354,10 +1394,7 @@ void CUIPdaWnd::HideDialog()
 		m_uiSounds.Play(EPdaUiSound::Close);
 	}
 
-	CObject* current_entity = Level().CurrentControlEntity();
-
-	CHudPdaAnimator* pda_animator = current_entity != nullptr ? current_entity->cast_actor()->HudAnimator()->PdaAnimator() : nullptr;
-
+	CHudPdaAnimator* pda_animator = GetActorPdaAnimator();
 	if (pda_animator != nullptr
 		&& pda_animator->GetState() != CHudStateAnimator::EAnimatorStates::eHidden
 		&& pda_animator->GetState() != CHudStateAnimator::EAnimatorStates::eHiding)
@@ -1365,7 +1402,10 @@ void CUIPdaWnd::HideDialog()
 		pda_animator->SetState(CHudStateAnimator::EAnimatorStates::eHiding);
 	}
 
-	GetHolder()->StopDialog(this);
+	if (CDialogHolder* holder = GetHolder())
+	{
+		holder->StopDialog(this);
+	}
 }
 
 void RearrangeTabButtonsLegacy(CUITabControl* pTab, xr_vector<Fvector2>& vec_sign_places)
