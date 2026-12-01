@@ -63,6 +63,8 @@ protected:
 	float m_fScreenOffDelay = -1.0f;
 	bool m_bScreenOnAtHide = true;
 	int m_iLastUiWithoutZoomMode = 0;
+	bool m_bDrawTrackHold = false;
+	u32 m_dwDrawPressTime = 0;
 
 	InertionData m_base_inertion;
 	InertionData m_zoom_inertion;

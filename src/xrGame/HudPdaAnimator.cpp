@@ -8,6 +8,7 @@
 #include "UIPdaWnd.h"
 #include "PDA.h"
 #include "../xrEngine/xr_input.h"
+#include "../xrEngine/xr_level_controller.h"
 #include "../xrEngine/xr_ioc_cmd.h"
 #include "../xrEngine/XR_IOConsole.h"
 
@@ -22,21 +23,58 @@ extern bool m_AnimatorForceHideItems;
 int g_pda3dUiWithoutZoom = 0;
 // Addon option (pda3d_key_zoom console command). 1: the PDA key zooms the PDA in and out instead of putting it away.
 int g_pda3dKeyZoom = 0;
+// Addon option (pda3d_draw_zoom console command, ixr_options), not saved in user.ltx.
+// Initial zoom when drawing the 3D PDA (short press vs hold of the PDA key; depleted PDA never auto-zooms):
+// 0 (default): always unzoomed.
+// 1: short press = unzoomed, hold (~250 ms) = zoomed.
+// 2: short press = zoomed, hold (~250 ms) = unzoomed.
+// 3: always zoomed.
+int g_pda3dDrawZoom = 0;
 
 namespace
 {
+	constexpr u32 kPdaDrawHoldMs = 250;
+
 	class CCC_PdaOption : public CCC_Integer
 	{
 	public:
 		CCC_PdaOption(const char* N, int* V, int Min, int Max) : CCC_Integer(N, V, Min, Max) {}
 		void Save(IWriter*) override {}
 	};
+
+	bool IsAnyPdaKeyDown()
+	{
+		if (!pInput)
+		{
+			return false;
+		}
+
+		static constexpr EGameActions kPdaActions[] = { kACTIVE_JOBS, kMAP, kCONTACTS };
+		const bool controller = pInput->GetControllerMode();
+		for (EGameActions action : kPdaActions)
+		{
+			for (int idx = 0; idx < 2; ++idx)
+			{
+				const int dik = get_action_dik(action, idx);
+				if (dik == 0)
+				{
+					continue;
+				}
+				if (controller ? pInput->iGetAsyncGamepadKeyState(dik) : pInput->iGetAsyncKeyState(dik))
+				{
+					return true;
+				}
+			}
+		}
+		return false;
+	}
 }
 
 void RegisterPdaAnimatorConsoleCommands()
 {
 	CMD4(CCC_PdaOption, "pda3d_ui_without_zoom", &g_pda3dUiWithoutZoom, 0, 3);
 	CMD4(CCC_PdaOption, "pda3d_key_zoom", &g_pda3dKeyZoom, 0, 1);
+	CMD4(CCC_PdaOption, "pda3d_draw_zoom", &g_pda3dDrawZoom, 0, 3);
 }
 
 CHudPdaAnimator::CHudPdaAnimator(CHudAnimatorManager* manager, const shared_str& section) : CHudStateAnimator(manager)
@@ -203,6 +241,24 @@ void CHudPdaAnimator::Update()
 	}
 
 	UpdateAnimation();
+	if (m_bDrawTrackHold)
+	{
+		const bool keyDown = IsAnyPdaKeyDown();
+		const bool held = keyDown && (Device.dwTimeGlobal - m_dwDrawPressTime >= kPdaDrawHoldMs);
+		if (!keyDown || held)
+		{
+			m_bDrawTrackHold = false;
+			const bool wantZoom = (g_pda3dDrawZoom == 1 && held) || (g_pda3dDrawZoom == 2 && !held);
+			if (wantZoom)
+			{
+				CPda* ownPda = m_manager->Parent()->GetPDA();
+				if (!(ownPda && ownPda->IsPowerDepleted()))
+				{
+					m_bZoomPending = true;
+				}
+			}
+		}
+	}
 	if (m_bZoomPending && GetState() == eIdle)
 	{
 		SwitchZoom();
@@ -314,6 +370,7 @@ void CHudPdaAnimator::OnStateSwitch(u8 state)
 		// Hiding a PDA whose screen never lit up (draw interrupted) must not flash it on.
 		m_bScreenOnAtHide = IsScreenOn();
 		m_bZoomPending = false; // a zoom queued during the draw must not zoom the next draw
+		m_bDrawTrackHold = false;
 		if (auto ui = CurrentGameUI())
 		{
 			ui->PdaMenu()->Enable(false);
@@ -430,6 +487,7 @@ void CHudPdaAnimator::StopAnimator()
 	m_bIsZoomed = false;
 	m_bIsEnabled = false;
 	m_bZoomPending = false;
+	m_bDrawTrackHold = false;
 
 	if (g_pGameLevel != nullptr)
 	{
@@ -474,6 +532,16 @@ void CHudPdaAnimator::SwitchAnimator()
 	else if (!m_bNeedActivated && GetState() == eHidden && g_player_hud->GetAnimator() == nullptr)
 	{
 		m_bNeedActivated = true;
+		m_bDrawTrackHold = (g_pda3dDrawZoom == 1 || g_pda3dDrawZoom == 2);
+		m_dwDrawPressTime = Device.dwTimeGlobal;
+		if (g_pda3dDrawZoom == 3)
+		{
+			CPda* ownPda = m_manager->Parent()->GetPDA();
+			if (!(ownPda && ownPda->IsPowerDepleted()))
+			{
+				m_bZoomPending = true;
+			}
+		}
 		m_manager->Parent()->set_inventory_disabled(true);
 		if (auto ui = CurrentGameUI())
 		{
