@@ -8,8 +8,33 @@
 #include "UIPdaWnd.h"
 #include "PDA.h"
 #include "../xrEngine/xr_input.h"
+#include "../xrEngine/xr_ioc_cmd.h"
+#include "../xrEngine/XR_IOConsole.h"
 
 extern bool m_AnimatorForceHideItems;
+
+// Addon option (pda3d_ui_without_zoom console command, ixr_options), not saved in user.ltx.
+// Unzoomed 3D PDA mouse mode (zoomed always operates the PDA; hiding and depleted PDA never steal camera look):
+// 0 (default): camera look; wpn_zoom_alter (default mouse3) toggles PDA UI <-> camera on the fly.
+// 1: PDA UI enabled by default; wpn_zoom_alter still toggles back to camera and back.
+// 2: hold Left Alt to operate the PDA without zoom (release returns mouse to camera; wpn_zoom_alter still toggles).
+// 3: hold Left Shift to operate the PDA without zoom (same as 2, with Left Shift).
+int g_pda3dUiWithoutZoom = 0;
+
+namespace
+{
+	class CCC_PdaOption : public CCC_Integer
+	{
+	public:
+		CCC_PdaOption(const char* N, int* V, int Min, int Max) : CCC_Integer(N, V, Min, Max) {}
+		void Save(IWriter*) override {}
+	};
+}
+
+void RegisterPdaAnimatorConsoleCommands()
+{
+	CMD4(CCC_PdaOption, "pda3d_ui_without_zoom", &g_pda3dUiWithoutZoom, 0, 3);
+}
 
 CHudPdaAnimator::CHudPdaAnimator(CHudAnimatorManager* manager, const shared_str& section) : CHudStateAnimator(manager)
 {
@@ -65,8 +90,29 @@ void CHudPdaAnimator::Update()
 	{
 		if (ui->PdaMenu()->IsShown())
 		{
+			if (m_iLastUiWithoutZoomMode != g_pda3dUiWithoutZoom)
+			{
+				m_iLastUiWithoutZoomMode = g_pda3dUiWithoutZoom;
+				if (!m_bIsZoomed)
+				{
+					m_bIsEnabled = (g_pda3dUiWithoutZoom == 1);
+				}
+			}
+
+			// A depleted PDA has a dead black screen without a cursor: unzoomed modes must not take the mouse from the camera.
+			CPda* ownPda = m_manager->Parent()->GetPDA();
+			const bool depleted = ownPda && ownPda->IsPowerDepleted();
+			const bool holdUi = (g_pda3dUiWithoutZoom == 2 && pInput->iGetAsyncKeyState(SDL_SCANCODE_LALT))
+				|| (g_pda3dUiWithoutZoom == 3 && pInput->iGetAsyncKeyState(SDL_SCANCODE_LSHIFT));
 			const bool canUseUi = GetState() != eHiding && GetState() != eHidden && IsScreenOn();
-			ui->PdaMenu()->Enable(m_bIsEnabled && canUseUi);
+			const bool wantEnabled = (m_bIsZoomed ? m_bIsEnabled : (!depleted && (m_bIsEnabled || holdUi))) && canUseUi;
+			const bool wasEnabled = ui->PdaMenu()->IsEnabled();
+			ui->PdaMenu()->Enable(wantEnabled);
+			if (wasEnabled && !wantEnabled)
+			{
+				bButtonL = false;
+				bButtonR = false;
+			}
 			ui->PdaMenu()->Update();
 		}
 	}
@@ -298,6 +344,8 @@ void CHudPdaAnimator::OnStateSwitch(u8 state)
 			ui->PdaMenu()->ShowDialog(false);
 			ui->PdaMenu()->Enable(false);
 		}
+		m_iLastUiWithoutZoomMode = g_pda3dUiWithoutZoom;
+		m_bIsEnabled = (g_pda3dUiWithoutZoom == 1);
 	}break;
 	case eIdle:
 	{
@@ -461,7 +509,7 @@ bool CHudPdaAnimator::SwitchZoom()
 		}
 
 		m_bIsZoomed = false;
-		m_bIsEnabled = false;
+		m_bIsEnabled = (g_pda3dUiWithoutZoom == 1);
 		SetState(eAimEnd);
 	}
 	else
@@ -540,6 +588,11 @@ bool CHudPdaAnimator::InputKeyPress(int cmd)
 		{
 			if (GetState() == eIdle)
 			{
+				CPda* ownPda = m_manager->Parent()->GetPDA();
+				if (ownPda && ownPda->IsPowerDepleted())
+				{
+					return false;
+				}
 				m_bIsEnabled = !m_bIsEnabled;
 				return true;
 			}
