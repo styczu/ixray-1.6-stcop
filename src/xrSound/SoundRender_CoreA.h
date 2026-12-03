@@ -97,6 +97,24 @@ public:
 
 	virtual void			update_listener			( const Fvector& P, const Fvector& D, const Fvector& N, float dt );
 public:	
+	// Per-source low-pass filter; 0 when the EFX filter functions are missing
+	ALuint					create_lowpass			()
+	{
+		ALuint filter = 0;
+		if (!alGenFilters || !alFilteri || !alFilterf || !alDeleteFilters)
+			return 0;
+		alGenFilters(1, &filter);
+		alFilteri(filter, AL_FILTER_TYPE, AL_FILTER_LOWPASS);
+		if (alGetError() != AL_NO_ERROR)
+			return 0;
+		return filter;
+	}
+	void					set_lowpass_hf			(ALuint filter, float gain_hf)
+	{
+		alFilterf(filter, AL_LOWPASS_GAIN, 1.f);
+		alFilterf(filter, AL_LOWPASS_GAINHF, gain_hf);
+	}
+	void					delete_lowpass			(ALuint filter)	{ alDeleteFilters(1, &filter); }
 						    CSoundRender_CoreA		();
     virtual					~CSoundRender_CoreA		();
 
