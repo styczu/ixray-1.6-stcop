@@ -20,6 +20,11 @@ class CUITalkWnd final : public CUIDialogWnd
 private:
 	typedef CUIDialogWnd inherited;
 	ref_sound			m_sound;
+	// Files supplied by ixray_dialog_voice.resolve for one answer, played in order.
+	xr_vector<xr_string>	m_voice_queue;
+	void				PlayDialogFile			(LPCSTR fn);
+	void				PlayQueuedVoice			();
+	bool				QueueScriptVoice		(LPCSTR text);
 	void				PlaySnd					(const char* text);
 	void				StopSnd					();
 
