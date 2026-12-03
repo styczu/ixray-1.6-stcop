@@ -1278,58 +1278,76 @@ CUICellContainer::~CUICellContainer()
 
 bool CUICellContainer::AddSimilar(CUICellItem* itm)
 {
-	if (!m_pParentDragDropList->IsGrouping())
-		return false;
-
-	const PIItem iitem = static_cast<PIItem>(itm->m_pData);
-	if (iitem && iitem->m_pInventory && iitem->m_pInventory->ItemFromSlot(iitem->BaseSlot()) == iitem)
-	{
-		const bool allowSlottedGrenadeStack =
-			(iitem->BaseSlot() == GRENADE_SLOT) && (iitem->cast_grenade() != nullptr);
-		if (!allowSlottedGrenadeStack)
-			return false;
-	}
-
-	if (!iitem || !iitem->CanStack())
-		return false;
-
-	CUICellItem* i = FindSimilar(itm);
-	if (i == nullptr || i == itm || itm->ChildsCount() > 0)
-		return false;
-
-	const PIItem iitem_parent = static_cast<PIItem>(i->m_pData);
-	if (!iitem_parent)
-		return false;
-	if (iitem->BaseSlot() != GRENADE_SLOT && iitem->CurrSlot() != iitem_parent->CurrSlot())
+	if (!m_pParentDragDropList->IsGrouping() || itm->ChildsCount() > 0)
 	{
 		return false;
 	}
 
-	i->PushChild(itm);
+	const PIItem Item = static_cast<PIItem>(itm->m_pData);
+	if (Item == nullptr || !Item->CanStack())
+	{
+		return false;
+	}
+
+	if (!m_pParentDragDropList->GetGroupAcrossSlots() &&
+		Item->m_pInventory && Item->m_pInventory->ItemFromSlot(Item->BaseSlot()) == Item &&
+		!(Item->BaseSlot() == GRENADE_SLOT && Item->cast_grenade()))
+	{
+		return false;
+	}
+
+	CUICellItem* Similar = FindSimilar(itm);
+	if (Similar == nullptr)
+	{
+		return false;
+	}
+
+	Similar->PushChild(itm);
 	itm->SetOwnerList(m_pParentDragDropList);
-
 	return true;
 }
 
 CUICellItem* CUICellContainer::FindSimilar(CUICellItem* itm, CUICellItem* skip)
 {
+	const auto* Item = static_cast<const CInventoryItem*>(itm->m_pData);
+	const bool CompareSlots = Item && !m_pParentDragDropList->GetGroupAcrossSlots() && Item->BaseSlot() != GRENADE_SLOT;
+	// An item can retain its previous slot number after moving to the ruck.
+	const u16 ItemSlot = Item && Item->CurrPlace() == eItemPlaceSlot ? Item->CurrSlot() : u16(NO_ACTIVE_SLOT);
+
 	xrCriticalSectionGuard guard(csUi);
 	for (CUIWindow* child : m_ChildWndList)
 	{
 #ifdef DEBUG
-		CUICellItem* i = child->ui_cast_cell_item();
+		CUICellItem* Candidate = child->ui_cast_cell_item();
 #else
-		CUICellItem* i = (CUICellItem*)(child);
+		CUICellItem* Candidate = static_cast<CUICellItem*>(child);
 #endif
 		// The preview runs while the dragged item is still a child of this list and
 		// passes itself in; the placement path never does, so it keeps the check.
-		if (i == skip)
-			continue;
-
-		R_ASSERT(i != itm);
-		if (i->EqualTo(itm))
+		if (Candidate == skip)
 		{
-			return i;
+			continue;
+		}
+
+		R_ASSERT(Candidate != itm);
+		const auto* CandidateItem = static_cast<const CInventoryItem*>(Candidate->m_pData);
+		if (CandidateItem == nullptr)
+		{
+			continue;
+		}
+
+		if (CompareSlots)
+		{
+			const u16 CandidateSlot = CandidateItem->CurrPlace() == eItemPlaceSlot ? CandidateItem->CurrSlot() : u16(NO_ACTIVE_SLOT);
+			if (CandidateSlot != ItemSlot)
+			{
+				continue;
+			}
+		}
+
+		if (Candidate->EqualTo(itm))
+		{
+			return Candidate;
 		}
 	}
 
