@@ -225,7 +225,7 @@ float CSoundRender_Core::get_occlusion_to( const Fvector& hear_pt, const Fvector
 	return occ_value;
 }
 
-float CSoundRender_Core::get_occlusion(Fvector& P, float R, Fvector* occ)
+float CSoundRender_Core::get_occlusion(Fvector& P, float R, Fvector* occ, bool* wall)
 {
 	float occ_value			= 1.f;
 
@@ -264,6 +264,8 @@ float CSoundRender_Core::get_occlusion(Fvector& P, float R, Fvector* occ)
 			}
 		}
 	}
+	if (wall)
+		*wall = occ_value < 1.f;	// only the level geometry test ran so far
 	if (0!=geom_SOM)
 	{
 		geom_DB.ray_options		(CDB::OPT_CULL);
