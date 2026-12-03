@@ -22,6 +22,9 @@ u32		psSoundModel			= 0;
 float	psSoundVEffects			= 1.0f;
 float	psSoundVFactor			= 1.0f;
 float	psSoundVShooting		= 1.0f;
+float	psSoundShotOcclusion	= 0.2f;
+float	psSoundShotOcclusionHF	= 0.1f;
+int		psSoundShotOcclusionLog	= 0;
 float	psSoundVMusic			= 1.0f;
 int		psSoundCacheSizeMB		= 256;
 
