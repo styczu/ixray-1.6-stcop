@@ -284,6 +284,15 @@ function Cmeet_manager:update()
         	local actor_visible = self.npc:see(db.actor)
         	local suppress_proximity = self:is_generic_proximity_suppressed()
         	local mute_greetings = are_greetings_muted_while_talking()
+        	-- r7: powitanie wyciszone przy przechodzeniu pada raz, na początku rozmowy
+        	local talk_started = self.npc:is_talking() and not self.talk_greeted
+        	self.talk_greeted = self.npc:is_talking()
+        	if talk_started and _G.ixray_talk_mute_passing_greetings == true then
+        		local snd = xr_logic.pick_section_from_condlist(db.actor, self.npc, self.a.close_snd_hello)
+        		if is_passing_greeting_muted(snd) and not state_mgr.is_npc_in_combat(self.npc) then
+        			xr_sound.set_sound_play(self.npc:id(), snd)
+        		end
+        	end
         	if mute_greetings and self.npc:is_talking() then
         		self.hello_passed = true
         	end
