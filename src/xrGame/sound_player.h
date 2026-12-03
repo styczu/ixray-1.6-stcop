@@ -68,6 +68,7 @@ public:
 		u32										m_stop_time;
 		bool									m_started;
 		u16										m_bone_id;
+		float									m_base_volume = -1.f;	// unscaled, read on first scaling
 
 				CSoundSingle					()
 		{
@@ -81,6 +82,14 @@ public:
 				m_sound->stop					();
 
 			xr_delete							(m_sound);
+		}
+
+		// set_volume only caps the distance attenuation of 3D sounds, base volume multiplies
+				void	apply_volume_scale		(float scale)
+		{
+			if (m_base_volume < 0.f)
+				m_base_volume					= m_sound->get_params().base_volume;
+			m_sound->set_base_volume			(m_base_volume * scale);
 		}
 
 				void	play_at_pos				(CObject *object, const Fvector &position)
