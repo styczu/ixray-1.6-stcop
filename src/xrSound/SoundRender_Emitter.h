@@ -42,6 +42,8 @@ public:
 	float						priority_scale;
 	float						smooth_volume;
 	float 						occluder_volume;		// USER
+	float						shot_blocked = 0.f;		// 0..1, shot behind level geometry
+	float						compute_occlusion		(bool& shot_wall);
 	float						fade_volume;
 	Fvector						occluder	[3];
 
