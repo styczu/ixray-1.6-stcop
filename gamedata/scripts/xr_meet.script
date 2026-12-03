@@ -102,6 +102,21 @@ local function are_greetings_muted_while_talking()
 	return _G.ixray_talk_mute_greetings_while_talking == true and is_actor_talking()
 end
 
+-- r6: _G.ixray_talk_mute_passing_greetings wycisza zwykłe powitania i pożegnania
+-- z bliskości; inne tematy close_snd (ostrzeżenia, kwestie fabularne) zostają.
+local function is_passing_greeting_muted(snd)
+	if _G.ixray_talk_mute_passing_greetings ~= true then
+		return false
+	end
+	snd = tostring(snd)
+	return snd == "meet_hello"
+		or string.find(snd, "_hello$") ~= nil
+		or string.find(snd, "_greeting$") ~= nil
+		or string.find(snd, "_greeting_angry$") ~= nil
+		or string.find(snd, "_farewell$") ~= nil
+		or string.find(snd, "_farewell_angry$") ~= nil
+end
+
 class "Cmeet_manager"
 function Cmeet_manager:__init(npc, storage)
 	self.npc = npc
@@ -283,7 +298,7 @@ function Cmeet_manager:update()
         			-- звук при приближении
         			if self.hello_passed == false then
         				local snd = xr_logic.pick_section_from_condlist(db.actor, self.npc, self.a.close_snd_hello)
-        				if tostring(snd) ~= "nil" and not state_mgr.is_npc_in_combat(self.npc) then
+        				if tostring(snd) ~= "nil" and not state_mgr.is_npc_in_combat(self.npc) and not is_passing_greeting_muted(snd) then
         					xr_sound.set_sound_play(self.npc:id(), snd)
         				end
         	
@@ -296,7 +311,7 @@ function Cmeet_manager:update()
         				-- звук при отдалении
         				if self.bye_passed == false then
         					local snd = xr_logic.pick_section_from_condlist(db.actor, self.npc, self.a.close_snd_bye)
-        					if tostring(snd) ~= "nil" and not state_mgr.is_npc_in_combat(self.npc) then
+        					if tostring(snd) ~= "nil" and not state_mgr.is_npc_in_combat(self.npc) and not is_passing_greeting_muted(snd) then
         						xr_sound.set_sound_play(self.npc:id(), snd)
         					end
         	
