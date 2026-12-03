@@ -50,6 +50,11 @@ void	CSoundRender_TargetA::_destroy		()
 	// clean up target
 	if (alIsSource(pSource))	
 		alDeleteSources	(1, &pSource);
+	if (lowpass && SoundRenderA)
+		SoundRenderA->delete_lowpass(lowpass);
+	lowpass			= 0;
+	applied_filter	= AL_FILTER_NULL;
+	cache_gain_hf	= 1.f;
 	A_CHK(alDeleteBuffers		(sdef_target_count, pBuffers));
 }
 
@@ -80,7 +85,7 @@ void	CSoundRender_TargetA::render()
     
     if (Slot != u32(-1) && !m_pEmitter->bIntro)
     {
-        A_CHK(alSource3i(pSource, AL_AUXILIARY_SEND_FILTER, Slot, 0, AL_FILTER_NULL));
+        A_CHK(alSource3i(pSource, AL_AUXILIARY_SEND_FILTER, Slot, 0, applied_filter));
     }
     
     A_CHK(alSourcePlay(pSource));
@@ -95,6 +100,7 @@ void	CSoundRender_TargetA::stop			()
 		A_CHK		(alSourceStop(pSource));
 		A_CHK		(alSourcei	(pSource, AL_BUFFER,   false));
 		A_CHK		(alSourcei	(pSource, AL_SOURCE_RELATIVE,	true));
+		apply_lowpass	(1.f);
 	}
     inherited::stop	();
 }
@@ -157,6 +163,26 @@ void	CSoundRender_TargetA::update			()
     }
 }
 
+void	CSoundRender_TargetA::apply_lowpass(float gain_hf)
+{
+	clamp(gain_hf, 0.f, 1.f);
+	const bool off = gain_hf > 0.99f;
+	if (off ? applied_filter == AL_FILTER_NULL : (applied_filter != AL_FILTER_NULL && fsimilar(gain_hf, cache_gain_hf, 0.01f)))
+		return;
+	if (!off && !lowpass)
+		lowpass		= SoundRenderA->create_lowpass();
+	if (!off && !lowpass)
+		return;
+	if (!off)
+		SoundRenderA->set_lowpass_hf(lowpass, gain_hf);
+	applied_filter	= off ? AL_FILTER_NULL : lowpass;
+	cache_gain_hf	= gain_hf;
+	// A source keeps a copy of the filter, so it is attached again after every change
+	A_CHK(alSourcei(pSource, AL_DIRECT_FILTER, applied_filter));
+	if (Slot != u32(-1) && !m_pEmitter->bIntro)
+		A_CHK(alSource3i(pSource, AL_AUXILIARY_SEND_FILTER, Slot, 0, applied_filter));
+}
+
 void	CSoundRender_TargetA::fill_parameters()
 {
 	CSoundRender_Emitter* SE = m_pEmitter; VERIFY(SE);
@@ -185,6 +211,9 @@ void	CSoundRender_TargetA::fill_parameters()
         cache_gain	= _gain;
         A_CHK(alSourcef	(pSource, AL_GAIN,				_gain));
     }
+
+	if (SoundRenderA->m_is_supported)
+		apply_lowpass	(1.f + (psSoundShotOcclusionHF - 1.f) * SE->shot_blocked);
 
 	VERIFY2(m_pEmitter,SE->source()->file_name());
     float	_pitch	= m_pEmitter->p_source.freq*SoundRender->Timer.time_factor();			clamp	(_pitch,EPS_L,2.f);
