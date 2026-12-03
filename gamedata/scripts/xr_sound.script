@@ -53,8 +53,9 @@ local function is_talk_mute_wanted(npc)
 	if npc:is_talking() then
 		return false
 	end
-	-- okrzyki walki i zagrożenia zostają
-	if npc:best_enemy() ~= nil or npc:best_danger() ~= nil then
+	-- okrzyki walki zostają; best_danger nie wyklucza (r6): na Skadowsku ma go
+	-- stale każdy stalker, choć nic mu nie grozi
+	if npc:best_enemy() ~= nil then
 		return false
 	end
 	return true
