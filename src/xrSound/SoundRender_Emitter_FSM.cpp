@@ -51,7 +51,13 @@ void CSoundRender_Emitter::update(float dt)
 		fTimeToStop							= fTime + get_length_sec();
 		fTimeToPropagade					= fTime;
 		fade_volume							= 1.f;
-		occluder_volume						= SoundRender->get_occlusion	(p_source.position,.2f,occluder);
+		{
+			bool shot_wall					= false;
+			occluder_volume					= compute_occlusion(shot_wall);
+			shot_blocked					= (!b2D && shot_wall) ? 1.f : 0.f;
+			if (psSoundShotOcclusionLog && !b2D && owner_data->s_type == st_Shooting)
+				Msg("[snd-shot] dist=%.1f wall=%d occ=%.2f %s", SoundRender->listener_position().distance_to(p_source.position), shot_wall ? 1 : 0, occluder_volume, source()->file_name());
+		}
 		smooth_volume = p_source.base_volume * p_source.volume;
 		switch (owner_data->s_type)
 		{
@@ -87,7 +93,13 @@ void CSoundRender_Emitter::update(float dt)
 		fTimeToStop							= FLT_MAX;
 		fTimeToPropagade					= fTime;
 		fade_volume							= 1.f;
-		occluder_volume						= SoundRender->get_occlusion	(p_source.position,.2f,occluder);
+		{
+			bool shot_wall					= false;
+			occluder_volume					= compute_occlusion(shot_wall);
+			shot_blocked					= (!b2D && shot_wall) ? 1.f : 0.f;
+			if (psSoundShotOcclusionLog && !b2D && owner_data->s_type == st_Shooting)
+				Msg("[snd-shot] dist=%.1f wall=%d occ=%.2f %s", SoundRender->listener_position().distance_to(p_source.position), shot_wall ? 1 : 0, occluder_volume, source()->file_name());
+		}
 		smooth_volume = p_source.base_volume * p_source.volume;
 		switch (owner_data->s_type)
 		{
@@ -255,6 +267,17 @@ IC void	volume_lerp(float& c, float t, float s, float dt)
 	c				+= (diff/diff_a)*mot;
 }
 
+float CSoundRender_Emitter::compute_occlusion(bool& shot_wall)
+{
+	bool wall	= false;
+	float occ	= SoundRender->get_occlusion(p_source.position, .2f, occluder, &wall);
+	shot_wall	= wall && owner_data->s_type == st_Shooting;
+	// Shots use their own wall factor instead of [sound] occlusion_scale
+	if (shot_wall)
+		occ		*= psSoundShotOcclusion / psSoundOcclusionScale;
+	return occ;
+}
+
 bool CSoundRender_Emitter::update_culling(float dt)
 {
 	float volume_att = 1.f;
@@ -299,7 +322,10 @@ bool CSoundRender_Emitter::update_culling(float dt)
 		//v2v3v4 out
 
 		// Update occlusion
-		float occ = (owner_data->g_type == SOUND_TYPE_WORLD_AMBIENT && !EngineExternal()[EEngineExternalSound::EnableWorldAmbientOcclusion]) ? 1.0f : SoundRender->get_occlusion(p_source.position, .2f, occluder);
+		bool shot_wall = false;
+		float occ = (owner_data->g_type == SOUND_TYPE_WORLD_AMBIENT && !EngineExternal()[EEngineExternalSound::EnableWorldAmbientOcclusion]) ? 1.0f : compute_occlusion(shot_wall);
+		volume_lerp(shot_blocked, shot_wall ? 1.f : 0.f, 1.f, dt);
+		clamp(shot_blocked, 0.f, 1.f);
 		volume_lerp(occluder_volume, occ, 1.f, dt);
 		clamp(occluder_volume, 0.f, 1.f);
 	}
