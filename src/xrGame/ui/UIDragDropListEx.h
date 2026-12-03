@@ -61,6 +61,8 @@ private:
 		// One column a slot: an item goes to the top cell of its column and is
 		// centred down it (the quick slots, where a 1x1 item shares a 1x2 slot).
 		flColumnCentred		=	(1<<8),
+		// Stack equal items regardless of the slot they came from (NPC trade lists).
+		GroupAcrossSlots	=	(1<<9),
 	};
 	Flags16					m_flags;
 	Ivector2				m_orig_cell_capacity;
@@ -139,6 +141,8 @@ public:
 			bool			IsAutoGrow			();
 			void			SetGrouping			(bool b);
 			bool			IsGrouping			();
+			void			SetGroupAcrossSlots(bool Enabled) { m_flags.set(GroupAcrossSlots, Enabled); }
+			bool			GetGroupAcrossSlots() const { return m_flags.test(GroupAcrossSlots); }
 			void			SetCustomPlacement	(bool b);
 			bool			GetCustomPlacement	();
 			void			SetVerticalPlacement(bool b);
