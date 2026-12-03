@@ -105,12 +105,19 @@ end
 -- r6: _G.ixray_talk_mute_passing_greetings wycisza zwykłe powitania i pożegnania
 -- z bliskości; inne tematy close_snd (ostrzeżenia, kwestie fabularne) zostają.
 local function is_passing_greeting_muted(snd)
-	if _G.ixray_talk_mute_passing_greetings ~= true then
+	local mode = _G.ixray_talk_mute_passing_greetings
+	if mode ~= "generic" and mode ~= "all" then
 		return false
 	end
 	snd = tostring(snd)
-	return snd == "meet_hello"
-		or string.find(snd, "_hello$") ~= nil
+	if snd == "meet_hello" then
+		return true
+	end
+	-- "generic": postacie z własnymi kwestiami witają jak w bazie
+	if mode == "generic" then
+		return false
+	end
+	return string.find(snd, "_hello$") ~= nil
 		or string.find(snd, "_greeting$") ~= nil
 		or string.find(snd, "_greeting_angry$") ~= nil
 		or string.find(snd, "_farewell$") ~= nil
@@ -287,9 +294,10 @@ function Cmeet_manager:update()
         	-- r7: powitanie wyciszone przy przechodzeniu pada raz, na początku rozmowy
         	local talk_started = self.npc:is_talking() and not self.talk_greeted
         	self.talk_greeted = self.npc:is_talking()
-        	if talk_started and _G.ixray_talk_mute_passing_greetings == true then
+        	if talk_started then
         		local snd = xr_logic.pick_section_from_condlist(db.actor, self.npc, self.a.close_snd_hello)
-        		if is_passing_greeting_muted(snd) and not state_mgr.is_npc_in_combat(self.npc) then
+        		-- tylko zwykłe meet_hello: powitania imienne nakładają się na udźwiękowione otwarcie rozmowy
+        		if tostring(snd) == "meet_hello" and is_passing_greeting_muted(snd) and not state_mgr.is_npc_in_combat(self.npc) then
         			xr_sound.set_sound_play(self.npc:id(), snd)
         		end
         	end
