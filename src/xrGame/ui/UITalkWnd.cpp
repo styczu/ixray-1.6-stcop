@@ -22,6 +22,8 @@
 #include "../../xrEngine/XR_IOConsole.h"
 #include "../../xrUI/UIXmlInit.h"
 #include "../../xrUI/Widgets/UI3tButton.h"
+#include "../ai_space.h"
+#include "../../xrScripts/script_engine.h"
 
 #include "GamePersistent.h"
 
@@ -441,6 +443,9 @@ void CUITalkWnd::Update()
 		}
 	}
 
+	if (!m_voice_queue.empty())
+		PlayQueuedVoice();
+
 	if (m_waitingForTurn)
 	{
 		UpdateCameraDirection(m_pOthersInvOwner->cast_game_object());
@@ -812,6 +817,10 @@ bool CUITalkWnd::OnGamepadKeyHold(int id)
 void CUITalkWnd::PlaySnd(const char* text)
 {
 	u32 text_len = xr_strlen(text);
+
+	// A script may voice a composed or formatted line with its own files.
+	if (text_len != 0 && QueueScriptVoice(text))
+		return;
 	
 	// Very crude hack with check for maximum path size
 	// Script result passes here not the text ID, but the fully localized variant
@@ -837,6 +846,11 @@ void CUITalkWnd::PlaySnd(const char* text)
 	//	strconcat( sizeof(fn), fn, "characters_voice\\dialogs\\", text2, ".ogg" );
 
 	StopSnd();
+	PlayDialogFile(fn);
+}
+
+void CUITalkWnd::PlayDialogFile(LPCSTR fn)
+{
 	if (FS.exist(_game_sounds_, fn))
 	{
 		VERIFY(m_pActor);
@@ -851,8 +865,57 @@ void CUITalkWnd::PlaySnd(const char* text)
 	}
 }
 
+// ixray_dialog_voice.resolve(answer_text) returns "name1;name2" (files under
+// sounds\characters_voice\dialogs without extension) or "" for the stock lookup.
+bool CUITalkWnd::QueueScriptVoice(LPCSTR text)
+{
+	luabind::functor<LPCSTR> resolve;
+	if (!ai().script_engine().functor("ixray_dialog_voice.resolve", resolve))
+		return false;
+
+	LPCSTR names = resolve(text);
+	if (!names || !*names)
+		return false;
+
+	// copy before any further script call can release the Lua string
+	const xr_string list = names;
+	StopSnd();
+
+	size_t begin = 0;
+	while (begin < list.size())
+	{
+		size_t end = list.find(';', begin);
+		if (end == xr_string::npos)
+			end = list.size();
+
+		if (end > begin)
+			m_voice_queue.push_back("characters_voice\\dialogs\\" + list.substr(begin, end - begin) + ".ogg");
+
+		begin = end + 1;
+	}
+
+	// traders play through their own handler, which has no "finished" state here
+	if (m_pOthersInvOwner->cast_trader() && m_voice_queue.size() > 1)
+		m_voice_queue.resize(1);
+
+	PlayQueuedVoice();
+	return true;
+}
+
+void CUITalkWnd::PlayQueuedVoice()
+{
+	while (!m_voice_queue.empty() && !m_sound._feedback())
+	{
+		const xr_string fn = m_voice_queue.front();
+		m_voice_queue.erase(m_voice_queue.begin());
+		PlayDialogFile(fn.c_str());
+	}
+}
+
 void CUITalkWnd::StopSnd()
 {
+	m_voice_queue.clear();
+
 	if (m_pActor && m_pActor->OnDialogSoundHandlerStop(m_pOthersInvOwner)) return;
 
 	if(m_sound.is_playing()) 
