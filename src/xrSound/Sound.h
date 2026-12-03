@@ -24,6 +24,10 @@ XRSOUND_API extern float			psSoundVFactor			;
 XRSOUND_API extern float			psSoundVMusic			;
 XRSOUND_API extern float			psSoundVRecorder		;
 XRSOUND_API extern float			psSoundVShooting		;
+// Shots behind level geometry: gain and high-frequency gain, optional log
+XRSOUND_API extern float			psSoundShotOcclusion	;
+XRSOUND_API extern float			psSoundShotOcclusionHF	;
+XRSOUND_API extern int				psSoundShotOcclusionLog	;
 XRSOUND_API extern int				psSoundRecorderMode		;
 XRSOUND_API extern int				psSoundRecorderDenoise	;
 XRSOUND_API extern float			psSoundRolloff			;

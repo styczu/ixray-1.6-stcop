@@ -16,10 +16,14 @@ public:
     float						cache_gain;
     float						cache_pitch;
     ALuint						Slot;
+	ALuint						lowpass = 0;				// owned filter object
+	ALuint						applied_filter = AL_FILTER_NULL;
+	float						cache_gain_hf = 1.f;
 
     ALuint						buf_block;
 private:
 	void						fill_block				(ALuint BufferID);
+	void						apply_lowpass			(float gain_hf);
 public:
 								CSoundRender_TargetA	();
 	virtual 					~CSoundRender_TargetA	();
