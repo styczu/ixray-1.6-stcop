@@ -124,6 +124,27 @@ local function is_passing_greeting_muted(snd)
 		or string.find(snd, "_farewell_angry$") ~= nil
 end
 
+-- r9: postać z własnym powitaniem daje się zagadać dopiero, gdy je wypowie, więc
+-- powitanie nie nakłada się na udźwiękowione otwarcie rozmowy. Działa tylko z
+-- flagą ustawianą przez ixray-npc-talk; meet_* (zwykłe, ostrzeżenia) pomija.
+local GREETING_TALK_GATE_MAX_MS = 8000
+
+local function has_greeting_options()
+	local mode = _G.ixray_talk_mute_passing_greetings
+	return mode == false or mode == "generic" or mode == "all"
+end
+
+local function playing_greeting_theme(meet_manager)
+	if meet_manager.own_greeting == nil then
+		return nil
+	end
+	local theme = sound_theme.theme[meet_manager.own_greeting]
+	if theme == nil or xr_sound.sound_table[meet_manager.npc:id()] ~= theme then
+		return nil
+	end
+	return theme
+end
+
 class "Cmeet_manager"
 function Cmeet_manager:__init(npc, storage)
 	self.npc = npc
@@ -242,6 +263,31 @@ function Cmeet_manager:is_generic_proximity_suppressed()
 	return true
 end
 
+function Cmeet_manager:remember_own_greeting(snd)
+	snd = tostring(snd)
+	if not has_greeting_options() or string.find(snd, "^meet_") ~= nil then
+		return
+	end
+	self.own_greeting = snd
+	self.own_greeting_until = time_global() + GREETING_TALK_GATE_MAX_MS
+end
+
+-- true: powitanie jeszcze trwa, rozmowy (F) na razie nie ma. Limit czasu chroni
+-- przed NPC, którego nie dałoby się zagadać.
+function Cmeet_manager:is_greeting_before_talk()
+	if self.own_greeting == nil then
+		return false
+	end
+	if self.npc:is_talking() then
+		return false
+	end
+	if time_global() >= self.own_greeting_until or playing_greeting_theme(self) == nil then
+		self.own_greeting = nil
+		return false
+	end
+	return true
+end
+
 function Cmeet_manager:set_start_distance()
 	return PROF_EVENT_CLOSURE("set_start_distance", function()
         if db.actor == nil then
@@ -295,13 +341,19 @@ function Cmeet_manager:update()
         	local talk_started = self.npc:is_talking() and not self.talk_greeted
         	self.talk_greeted = self.npc:is_talking()
         	if talk_started then
+        		-- r9: rozmowa ruszyła w trakcie powitania (np. sama z siebie): utnij je
+        		local theme = playing_greeting_theme(self)
+        		self.own_greeting = nil
+        		if theme ~= nil and theme.reset ~= nil then
+        			theme:reset(self.npc:id())
+        		end
         		local snd = xr_logic.pick_section_from_condlist(db.actor, self.npc, self.a.close_snd_hello)
         		-- tylko zwykłe meet_hello: powitania imienne nakładają się na udźwiękowione otwarcie rozmowy
         		if tostring(snd) == "meet_hello" and is_passing_greeting_muted(snd) and not state_mgr.is_npc_in_combat(self.npc) then
         			xr_sound.set_sound_play(self.npc:id(), snd)
         		end
         	end
-        	if mute_greetings and self.npc:is_talking() then
+        	if self.npc:is_talking() and (mute_greetings or has_greeting_options()) then
         		self.hello_passed = true
         	end
         
@@ -317,6 +369,7 @@ function Cmeet_manager:update()
         				local snd = xr_logic.pick_section_from_condlist(db.actor, self.npc, self.a.close_snd_hello)
         				if tostring(snd) ~= "nil" and not state_mgr.is_npc_in_combat(self.npc) and not is_passing_greeting_muted(snd) then
         					xr_sound.set_sound_play(self.npc:id(), snd)
+        					self:remember_own_greeting(snd)
         				end
         	
         				self.hello_passed = true
@@ -418,7 +471,7 @@ function Cmeet_manager:update()
         
         
         	local use_text = xr_logic.pick_section_from_condlist(db.actor, self.npc, self.a.use_text)
-        	if use_text ~= "nil" then
+        	if use_text ~= "nil" and not self:is_greeting_before_talk() then
         		self.npc:set_tip_text(use_text)
         	else
         		if self.npc:is_talk_enabled() then
@@ -762,7 +815,8 @@ function process_npc_usability(npc)
         local use = meet.meet_manager.use
     
         if use == "true" then
-            if xr_corpse_detection.is_under_corpse_detection(npc) or xr_help_wounded.is_under_help_wounded(npc) then
+            if xr_corpse_detection.is_under_corpse_detection(npc) or xr_help_wounded.is_under_help_wounded(npc)
+                or meet.meet_manager:is_greeting_before_talk() then
                 npc:disable_talk()
             else
                 npc:enable_talk()
