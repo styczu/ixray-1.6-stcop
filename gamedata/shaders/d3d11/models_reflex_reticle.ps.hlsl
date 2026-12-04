@@ -12,6 +12,15 @@
 
 uniform float4 m_affects;
 
+// Reticle brightness picked with scope_brightness_plus/minus. The weapon passes the configured
+// value divided by 3 in z (1/3 when not configured) and a non-zero w; both are zero without a weapon.
+uniform float4 m_zoom_deviation;
+
+float ReticleBrightness()
+{
+	return m_zoom_deviation.w > 0.0f ? saturate(m_zoom_deviation.z * 3.0f) : 1.0f;
+}
+
 // Important:
 // In perfect world OFFSET constants should be 0, but most of reflex sight lenses
 // are not actually parallel to screen, so we compensate it. For PROJECT_DISTANCE=100
@@ -130,6 +139,8 @@ void main(in vf I, out IXRayForward O)
     mark_texture.w = 1.0;
 
     O.Color = mark_texture;
+    // Dim the colour only: the motion vector fade below keeps following the full mark.
+    O.Color.xyz *= GammaToLinear(ReticleBrightness().xxx);
 	
 #ifndef DISABLE_MOTION_VECTORS
     float Fade = saturate(max(mark_texture.x, max(mark_texture.y, mark_texture.z)) * 2.0f);
