@@ -4,6 +4,15 @@
 uniform float4 m_hud_params;
 #include "scope_lens.hlsli"
 
+// Reticle brightness picked with scope_brightness_plus/minus. The weapon passes the configured
+// value divided by 3 in z (1/3 when not configured) and a non-zero w; both are zero without a weapon.
+uniform float4 m_zoom_deviation;
+
+float ReticleBrightness()
+{
+	return m_zoom_deviation.w > 0.0f ? saturate(m_zoom_deviation.z * 3.0f) : 1.0f;
+}
+
 struct v2p
 {
     float2 tc0: TEXCOORD0;
@@ -58,7 +67,7 @@ float4 main(v2p I, float4 pos2d : SV_POSITION) : SV_Target
 	float Fade = parralax_fade(I.tc0, I.tc1);
 
     float4 t_base = s_base.Sample(smp_base, I.tc0);
-	t_base.xyz = detonemap(t_base.xyz);
+	t_base.xyz = detonemap(t_base.xyz * ReticleBrightness());
 	
     float4 t_vp2 = SampleScopeScene(I.tc0, pos2d.xy);
 	

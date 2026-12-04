@@ -1061,6 +1061,14 @@ bool CWeapon::net_Spawn(CSE_Abstract* DC)
 	ProcessScope();
 	InitAddons();
 
+	// InitAddons re-applies the saved brightness step only when the parameters change, which
+	// never happens for a built-in scope or reflex sight.
+	if (m_lens_night_brightness.lens_night_brightness_saved_step >= 0 && m_lens_night_brightness.steps > 0)
+	{
+		SetNightBrightness(m_lens_night_brightness.lens_night_brightness_saved_step, false);
+		m_lens_night_brightness.lens_night_brightness_saved_step = -1;
+	}
+
 	if (TLiteAmmoBones* LiteAmmoBones = GetComponent<TLiteAmmoBones>())
 	{
 		LiteAmmoBones->UpdateLiteAmmoBones(this, GetCurrentElapsed() + iAmmoChamberElapsed);
@@ -1223,7 +1231,10 @@ void CWeapon::save(NET_Packet& output_packet)
 	save_data(m_bJustAfterReload, output_packet);
 	save_data(m_LastShotAmmoType, output_packet);
 	save_data(m_lens_zoom_params.target_position, output_packet);
-	save_data(m_lens_night_brightness.cur_step, output_packet);
+	// Step + 1, zero when there is nothing to adjust: older saves stored zero for every weapon,
+	// which must not read as "the dimmest step".
+	const int saved_brightness_step = m_lens_night_brightness.steps > 0 ? m_lens_night_brightness.cur_step + 1 : 0;
+	save_data(saved_brightness_step, output_packet);
 
 	save_data(m_bHaveShell, output_packet);
 	save_data(m_bNeedPumpState, output_packet);
@@ -1245,7 +1256,9 @@ void CWeapon::load(IReader& input_packet)
 	load_data(m_bJustAfterReload, input_packet);
 	load_data(m_LastShotAmmoType, input_packet);
 	load_data(m_lens_zoom_params.target_position, input_packet);
-	load_data(m_lens_night_brightness.lens_night_brightness_saved_step, input_packet);
+	s32 saved_brightness_step = 0;
+	load_data(saved_brightness_step, input_packet);
+	m_lens_night_brightness.lens_night_brightness_saved_step = saved_brightness_step > 0 ? saved_brightness_step - 1 : -1;
 
 	load_data(m_bHaveShell, input_packet);
 	load_data(m_bNeedPumpState, input_packet);
