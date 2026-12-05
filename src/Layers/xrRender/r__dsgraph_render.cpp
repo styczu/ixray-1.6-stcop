@@ -203,12 +203,12 @@ void R_dsgraph_structure::r_dsgraph_render_graph(u32 _priority, bool _clear)
 	}
 }
 
-ICF void RenderNode(mapSorted_Node& N, bool emissive = false)
+ICF void RenderItem(R_dsgraph::_MatrixItemS& Item, bool emissive = false)
 {
-	dxRender_Visual* V = N.val.pVisual;
+	dxRender_Visual* V = Item.pVisual;
 
 	VERIFY(V && V->shader._get());
-	RCache.set_Element(N.val.se);
+	RCache.set_Element(Item.se);
 
 	if (auto* Constant = RCache.get_c("ui_emissive_tint")._get())
 	{
@@ -237,7 +237,7 @@ ICF void RenderNode(mapSorted_Node& N, bool emissive = false)
 		GRHI->StateManager->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE);
 		RCache.set_ColorWriteEnable(D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN | D3DCOLORWRITEENABLE_BLUE);
 	}
-	else if (RImplementation.val_bUI && N.val.se->flags.bEmissive)
+	else if (RImplementation.val_bUI && Item.se->flags.bEmissive)
 	{
 		RCache.set_ColorWriteEnable();
 		GRHI->StateManager->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
@@ -250,13 +250,31 @@ ICF void RenderNode(mapSorted_Node& N, bool emissive = false)
 		return;
 	}
 
-	RCache.set_xform_world(N.val.Matrix);
+	RCache.set_xform_world(Item.Matrix);
 
-	RImplementation.apply_object(N.val.pObject);
+	RImplementation.apply_object(Item.pObject);
 	RImplementation.apply_lmaterial();
 
 	// Icons are close-ups: always draw progressive meshes at full detail.
-	V->Render(RImplementation.val_bUI ? 1.0f : calcLOD(N.val.ssa, V->vis.sphere.R));
+	V->Render(RImplementation.val_bUI ? 1.0f : calcLOD(Item.ssa, V->vis.sphere.R));
+}
+
+ICF void RenderNode(mapSorted_Node& N, bool emissive = false)
+{
+	RenderItem(N.val, emissive);
+}
+
+static xr_vector<R_dsgraph::_MatrixItemS>* DeferredScopeLenses = nullptr;
+
+ICF void sorted_hud_L1(mapSorted_Node* N)
+{
+	if (DeferredScopeLenses != nullptr && N->val.se->flags.bScopeLens)
+	{
+		DeferredScopeLenses->push_back(N->val);
+		return;
+	}
+
+	RenderNode(*N);
 }
 
 ICF void sorted_L1(mapSorted_Node* N)
@@ -348,8 +366,32 @@ void R_dsgraph_structure::r_dsgraph_render_sorted_hud()
 	}
 #endif
 
-	mapHUDSorted.traverseRL(sorted_L1);
+	if (bDeferScopeLenses)
+	{
+		lstDeferredScopeLenses.clear();
+	}
+	DeferredScopeLenses = bDeferScopeLenses ? &lstDeferredScopeLenses : nullptr;
+	mapHUDSorted.traverseRL(sorted_hud_L1);
+	DeferredScopeLenses = nullptr;
 	mapHUDSorted.clear();
+}
+
+void R_dsgraph_structure::r_dsgraph_render_deferred_scope_lenses()
+{
+	PROF_EVENT("r_dsgraph_render_deferred_scope_lenses");
+
+	if (lstDeferredScopeLenses.empty())
+	{
+		return;
+	}
+
+	CHudInitializer initalizer(true, true);
+	for (R_dsgraph::_MatrixItemS& Item : lstDeferredScopeLenses)
+	{
+		RenderItem(Item);
+	}
+
+	lstDeferredScopeLenses.clear();
 }
 
 void R_dsgraph_structure::r_dsgraph_render_emissive()
