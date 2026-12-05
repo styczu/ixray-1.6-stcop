@@ -16,6 +16,11 @@ struct v2p
 
 float4 main(v2p I, float4 pos2d : SV_POSITION) : SV_Target
 {
+	if (ScopeLensOcclusionPass())
+	{
+		return 1.0f;
+	}
+
     if (m_hud_params.y * m_hud_params.a < 0.0001f)
 	{
 		return 0.0f;
@@ -42,6 +47,6 @@ float4 main(v2p I, float4 pos2d : SV_POSITION) : SV_Target
 	t_vp2 *= saturate(alpha * 2.0f - 1.0f);
 
     float3 final = lerp(t_vp2.xyz, t_base.xyz, t_base.a);
-    return float4(final.xyz, saturate(alpha * 2.0f));
+    return float4(final.xyz, saturate(alpha * 2.0f) * ScopeLensVisibility(pos2d.xy));
 }
 

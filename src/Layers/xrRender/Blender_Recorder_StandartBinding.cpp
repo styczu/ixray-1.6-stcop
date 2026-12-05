@@ -649,12 +649,14 @@ static class cl_m_hud_params : public RHIShaderConstant::Setup
 	}
 }    binder_m_hud_params;
 
-// x: second-viewport pixels per pixel of the target the scope lens is drawn into (0: no picture-in-picture).
+// x: second-viewport pixels per pixel of the target the scope lens is drawn into (0: no picture-in-picture);
+// y: 1 while the lenses mark where the HUD hides them; zw: display pixel to lens occlusion texture coordinates shift.
 static class cl_scope_pip_params : public RHIShaderConstant::Setup
 {
 	virtual void setup(RHIShaderConstant* C)
 	{
-		RCache.set_c(C, RDEVICE.hudViewportData.secondVpLensPixelScale, 0.0f, 0.0f, 0.0f);
+		const auto& Data = RDEVICE.hudViewportData;
+		RCache.set_c(C, Data.secondVpLensPixelScale, Data.isSecondVpLensOcclusionPass ? 1.0f : 0.0f, Data.secondVpLensOcclusionOffset.x, Data.secondVpLensOcclusionOffset.y);
 	}
 } binder_scope_pip_params;
 
