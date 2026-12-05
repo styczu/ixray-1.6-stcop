@@ -336,6 +336,7 @@ public:
 	void						init_dlss();
 	bool						phase_dlss();
 	void						phase_scale				();
+	void						phase_scope_lenses		();
 
 	void						copy_position			();
 

@@ -7,6 +7,40 @@
 
 ENGINE_API extern bool turn_nvg; //Переместить в более подходящее место
 
+// Scope picture-in-picture: the lenses skipped by the HUD pass of render_forward, drawn over the upscaled (or TAA)
+// image at display resolution, before bloom and tonemapping. The lens shaders sample the second viewport through
+// $user$accum. No depth buffer at this resolution: the lenses are not occluded by the HUD drawn in front of them.
+void CRenderTarget::phase_scope_lenses()
+{
+	if (RImplementation.lstDeferredScopeLenses.empty())
+	{
+		return;
+	}
+
+	GPU_EVENT(scope_lenses);
+	PROF_EVENT("phase_scope_lenses");
+
+	GRHI->CopySurface(rt_Accumulator->pSurface, rt_SecondVP->pSurface);
+
+	u_setrt(rt_Generic, nullptr, nullptr, nullptr);
+	RImplementation.rmNormal();
+	GRHI->StateManager->SetCullMode(ERHI_CULLMODE::BACK);
+	RCache.set_Stencil(FALSE);
+	RCache.set_ColorWriteEnable();
+
+	// The lens vertex shaders add the TAA jitter; the upscaled image has none.
+	const Fvector3 SavedJitter = ps_r_taa_jitter;
+	ps_r_taa_jitter.x = 0.0f;
+	ps_r_taa_jitter.y = 0.0f;
+
+	Device.hudViewportData.secondVpLensPixelScale = RImplementation.SecondViewportPixelScale() * RCache.get_width() / RCache.get_target_width();
+	RImplementation.r_dsgraph_render_deferred_scope_lenses();
+	Device.hudViewportData.secondVpLensPixelScale = 0.0f;
+
+	ps_r_taa_jitter = SavedJitter;
+	RImplementation.rmNormal();
+}
+
 void CRenderTarget::DoAsyncScreenshot()
 {
 	//	Igor: screenshot will not have postprocess applied.
@@ -267,6 +301,8 @@ void CRenderTarget::phase_combine()
 	dwWidth = get_target_width();
 	dwHeight = get_target_height();
 	RImplementation.rmNormal();
+
+	phase_scope_lenses();
 
 	RCache.set_Stencil(FALSE);
 
