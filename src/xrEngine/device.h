@@ -74,6 +74,10 @@ public:
 		bool isSecondVpPass = false;
 		// Second-viewport pixels per screen pixel while the renderer draws the scope lenses after upscaling; 0 otherwise.
 		float secondVpLensPixelScale = 0.0f;
+		// Screen-space reflections of the second viewport (sslr_svp_params): 1 = from its previous frame through
+		// secondVpSslrReproject (view space to that frame's clip space), -1 = no previous frame; 0 outside the pass.
+		float secondVpSslrMode = 0.0f;
+		Fmatrix secondVpSslrReproject{};
 
 		float renderScopeBrightnessValue = 0.0f;
 		float renderScopeBrightnessJitterValue = 0.0f;
