@@ -425,6 +425,9 @@ public:
 	bool m_bUseScopeHud = false;
 	bool m_bUseGLHud = false;
 	bool m_bIsAimStarted = false;
+	// time and length (ms) of the last anm_idle_aim_start hands motion, used by IsAdsZoomFovWaiting
+	u32 m_dwAimStartMotionTime = 0;
+	u32 m_dwAimStartMotionLength = 0;
 	bool m_bRestGlSil = false;
 	bool m_bTacticalTorchStatus = false;
 	bool m_bTacticalLaserStatus = false;
