@@ -159,6 +159,7 @@ public:
 	void		r_dsgraph_render_lods							(bool	_setup_zb,	bool _clear);
 	void		r_dsgraph_render_sorted							(bool hud_render = true);
 	void		r_dsgraph_render_sorted_hud						();
+	void		r_dsgraph_render_scope_lens_occlusion			();
 	void		r_dsgraph_render_deferred_scope_lenses			();
 	void		r_dsgraph_render_emissive						();
 	void		r_dsgraph_render_scope							();

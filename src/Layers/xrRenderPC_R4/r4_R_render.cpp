@@ -916,6 +916,20 @@ void CRender::render_forward()
 		// with the world: the temporal upscalers and TAA would smear it.
 		bDeferScopeLenses = Device.hudViewportData.isRenderProcess;
 		r_dsgraph_render_sorted_hud();
+		if (bDeferScopeLenses && !lstDeferredScopeLenses.empty())
+		{
+			// Without a depth buffer at display resolution, the deferred lenses learn here what hides them.
+			Target->phase_scope_lens_occlusion();
+
+			if (RImplementation.o.dx11_disable_motion_vectors)
+			{
+				Target->u_setrt(Target->rt_Generic_0, nullptr, RDepth);
+			}
+			else
+			{
+				Target->u_setrt(Target->rt_Generic_0, Target->rt_Velocity, RDepth);
+			}
+		}
 		bDeferScopeLenses = false;
 	}
 }

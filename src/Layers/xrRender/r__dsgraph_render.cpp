@@ -203,12 +203,21 @@ void R_dsgraph_structure::r_dsgraph_render_graph(u32 _priority, bool _clear)
 	}
 }
 
-ICF void RenderItem(R_dsgraph::_MatrixItemS& Item, bool emissive = false)
+ICF void RenderItem(R_dsgraph::_MatrixItemS& Item, bool emissive = false, bool ScopeLensOcclusion = false)
 {
 	dxRender_Visual* V = Item.pVisual;
 
 	VERIFY(V && V->shader._get());
 	RCache.set_Element(Item.se);
+
+#ifdef USE_DX11
+	if (ScopeLensOcclusion)
+	{
+		// Only where the lens lies behind the depth already drawn, without writing it.
+		GRHI->StateManager->SetRenderState(D3DRS_ZFUNC, D3DCMP_GREATER);
+		GRHI->StateManager->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
+	}
+#endif
 
 	if (auto* Constant = RCache.get_c("ui_emissive_tint")._get())
 	{
@@ -374,6 +383,19 @@ void R_dsgraph_structure::r_dsgraph_render_sorted_hud()
 	mapHUDSorted.traverseRL(sorted_hud_L1);
 	DeferredScopeLenses = nullptr;
 	mapHUDSorted.clear();
+}
+
+// The lenses deferred by r_dsgraph_render_sorted_hud, drawn into the bound target where the HUD in front hides them
+// (the lens shaders output 1 with scope_pip_params.y). The list stays for r_dsgraph_render_deferred_scope_lenses.
+void R_dsgraph_structure::r_dsgraph_render_scope_lens_occlusion()
+{
+	PROF_EVENT("r_dsgraph_render_scope_lens_occlusion");
+
+	CHudInitializer initalizer(true, true);
+	for (R_dsgraph::_MatrixItemS& Item : lstDeferredScopeLenses)
+	{
+		RenderItem(Item, false, true);
+	}
 }
 
 void R_dsgraph_structure::r_dsgraph_render_deferred_scope_lenses()
