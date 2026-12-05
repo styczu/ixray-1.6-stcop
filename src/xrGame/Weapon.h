@@ -119,6 +119,8 @@ public:
 	const CameraRecoil& getCameraZoomRecoil(void) const;
 	bool IsUIForceHiding();
 	bool IsCollimatorInstalled() const;
+	// true while the aiming FOV of iron sights or a sight marked ads_zoom_delay has to wait for the ADS animation
+	bool IsAdsZoomFovWaiting() const;
 	bool IsHudModelForceUnhide() const;
 	bool IsUIForceUnhiding() const;
 	bool ScopeFit(CScope*) const;

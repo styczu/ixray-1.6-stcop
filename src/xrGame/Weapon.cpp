@@ -4236,6 +4236,29 @@ bool CWeapon::IsCollimatorInstalled() const
 	return READ_IF_EXISTS(pSettings, r_bool, GetScopeName(), "collimator", false);
 }
 
+// Addon options (g_ads_zoom_delay, g_ads_zoom_start console commands), not saved in user.ltx.
+// 0 (default): original behavior, the aiming FOV changes as soon as aiming starts.
+int g_adsZoomDelay = 0;
+// Part of the ADS animation (zoom_rotate_time) after which the aiming FOV starts to change.
+float g_adsZoomStart = 1.0f;
+
+bool CWeapon::IsAdsZoomFovWaiting() const
+{
+	if (!g_adsZoomDelay || m_zoom_params.m_fZoomRotationFactor >= g_adsZoomStart)
+	{
+		return false;
+	}
+
+	if (IsGrenadeMode() || IsAltZoomed() || !IsScopeAttached())
+	{
+		return true;
+	}
+
+	// Optical sights keep the original behavior; collimators are marked in the config.
+	const shared_str section = get_ScopeStatus() == ALife::eAddonAttachable ? GetScopeName() : cNameSect();
+	return READ_IF_EXISTS(pSettings, r_bool, section, "ads_zoom_delay", false);
+}
+
 bool CWeapon::IsHudModelForceUnhide() const
 {
 	return IsCollimatorInstalled() || IsLensedScopeInstalled() && Allow3DScopes() /*|| IsAlterZoomMode() */;
