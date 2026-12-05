@@ -147,6 +147,8 @@ public:
 	bool							need_second_viewport		() const;
 	void							render_second_viewport		();
 	bool							IsSecondViewportPass		() const { return m_bSecondViewportPass; }
+	// Extra magnification of the second viewport so that one of its pixels covers one display pixel (capped).
+	float							SecondViewportPixelScale	() const;
 
 	bool is_render_cubemap = false;
 	bool m_bSecondViewportPass = false;
