@@ -74,6 +74,13 @@ void CRenderTarget::phase_sslr()
 		RContext->CSSetShaderResources(0, 16, srv_dummy);
 	}
 
+	// Scope second viewport: no temporal pass, its history (rt_sslr_old) belongs to the main view.
+	if (RImplementation.IsSecondViewportPass())
+	{
+		GRHI->CopySurface(rt_sslr->pSurface, rt_sslr_temp->pSurface);
+		return;
+	}
+
 	{
 		GPU_EVENT(sslr_temporal);
 
