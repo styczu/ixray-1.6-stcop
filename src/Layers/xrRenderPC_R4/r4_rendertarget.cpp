@@ -545,6 +545,7 @@ CRenderTarget::CRenderTarget()
 		}
 
 		rt_Generic_0.create(r2_RT_generic0, s_dwWidth, s_dwHeight, HDR_Format);
+		rt_SecondVP.create(r2_RT_second_vp, s_dwWidth, s_dwHeight, HDR_Format);
 		rt_Generic_2.create(r2_RT_generic2, s_dwWidth, s_dwHeight, HDR_Format);
 
 		rt_Velocity.create(r2_RT_velocity, s_dwWidth, s_dwHeight, ERHI_FORMAT::R16G16_SNORM);
