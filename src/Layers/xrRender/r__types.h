@@ -33,6 +33,7 @@
 
 #define		r2_RT_backbuffer_lut "$user$backbufferlut"
 #define		r2_RT_generic0_prev "$user$generic0_prev"
+#define		r2_RT_second_vp		"$user$viewport2"		// scope picture-in-picture image (HDR, like generic0)
 
 #define		r2_RT_env			"$user$env"
 #define		r2_RT_env_depth		"$user$env_depth"

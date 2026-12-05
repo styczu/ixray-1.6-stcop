@@ -143,7 +143,13 @@ public:
 	void							render_sun_cascades			();
 	void							render_reflections			();
 
+	// Scope picture-in-picture (g_3d_scopes_pip): the scene with the scope FOV into rt_SecondVP, before the main view.
+	bool							need_second_viewport		() const;
+	void							render_second_viewport		();
+	bool							IsSecondViewportPass		() const { return m_bSecondViewportPass; }
+
 	bool is_render_cubemap = false;
+	bool m_bSecondViewportPass = false;
 
 public:
 	ShaderElement*					rimp_select_sh_static		(dxRender_Visual	*pVisual, float cdist_sq);

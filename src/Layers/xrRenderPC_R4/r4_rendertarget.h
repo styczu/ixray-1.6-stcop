@@ -110,6 +110,7 @@ public:
 	ref_rt						rt_Revealage;
 
 	ref_rt						rt_Generic_0;		// 32bit		(r,g,b,a)				// post-process, intermidiate results, etc.
+	ref_rt						rt_SecondVP;		// scope picture-in-picture: the scene of the second viewport, same size and format as rt_Generic_0
 	ref_rt						rt_Generic_1;		// 32bit		(r,g,b,a)				// post-process, intermidiate results, etc.
 	//	Igor: for volumetric lights
 	ref_rt						rt_Generic_2;		// 32bit		(r,g,b,a)				// post-process, intermidiate results, etc.

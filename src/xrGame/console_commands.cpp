@@ -95,6 +95,7 @@ extern	u64		g_qwEStartGameTime;
 ENGINE_API extern  float psHUD_FOV_def;
 ENGINE_API extern  bool  ui_3d_cursor;
 ENGINE_API extern  bool  g_3d_scopes;
+ENGINE_API extern  int   g_3d_scopes_pip;
 extern	float	psSqueezeVelocity;
 extern	int		psLUA_GCSTEP;
 
@@ -2748,6 +2749,7 @@ void CCC_RegisterCommands()
 	CMD4(CCC_Float, "hud_fov", &psHUD_FOV_def, 5.0f, 180.0f);
 	CMD4(CCC_Float, "fov", &g_base_fov, 5.0f, 180.0f);
 	CMD2(CCC_Boolean, "g_3d_scopes", &g_3d_scopes);
+	CMD4(CCC_Integer, "g_3d_scopes_pip", &g_3d_scopes_pip, 0, 2);
 
 	// Addon options, not saved in user.ltx (see Weapon.cpp).
 	extern int g_adsZoomDelay;

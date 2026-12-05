@@ -94,7 +94,11 @@ void CRenderTarget::phase_combine()
 
 			Fvector normal;
 			normal.setHP(g_pGamePersistent->Environment().CurrentEnv->wind_direction, 0);
-			w_shift += 0.003f * Device.fTimeDelta;
+			// Cloud shadows move once per frame; the scope second viewport reuses the main view's offset.
+			if (!RImplementation.IsSecondViewportPass())
+			{
+				w_shift += 0.003f * Device.fTimeDelta;
+			}
 
 			Fvector position;
 			position.set(0, 0, 0);
@@ -171,6 +175,14 @@ void CRenderTarget::phase_combine()
 		RCache.set_ColorWriteEnable();
 
 		RImplementation.render_forward();
+	}
+
+	// Scope picture-in-picture: the second viewport ends with the HDR scene, before antialiasing, upscaling and
+	// postprocess (they keep history of the main view). The main view composites it in the lens shaders.
+	if (RImplementation.IsSecondViewportPass())
+	{
+		GRHI->CopySurface(rt_SecondVP->pSurface, rt_Generic_0->pSurface);
+		return;
 	}
 
 	//	Igor: for volumetric lights
