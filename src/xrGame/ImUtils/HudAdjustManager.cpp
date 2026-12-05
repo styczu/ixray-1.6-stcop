@@ -60,9 +60,9 @@ static void HudAdjustDrawSaveButton()
 		if (!p_item->m_model_combined)
 		{
 			xr_strconcat(val_name, "hands_position", _prefix);
-			file.w_fvector3(sect, val_name, p_item->m_measures.m_hands_attach_real[0]);
+			file.w_fvector3(sect, val_name, p_item->m_measures.m_hands_positions.hands_offsets_tune[0][EHudOffsetType::eDefault]);
 			xr_strconcat(val_name, "hands_orientation", _prefix);
-			file.w_fvector3(sect, val_name, p_item->m_measures.m_hands_attach_real[1]);
+			file.w_fvector3(sect, val_name, p_item->m_measures.m_hands_positions.hands_offsets_tune[1][EHudOffsetType::eDefault]);
 
 			file.w_fvector3(sect, "item_position", p_item->m_measures.m_item_attach[0]);
 			file.w_fvector3(sect, "item_orientation", p_item->m_measures.m_item_attach[1]);
@@ -591,7 +591,10 @@ static void HudAdjustDrawItemSettings(attachable_hud_item* item)
 	{
 		ImGui::SeparatorText("Position##HUD");
 
-		Fvector& position = offset_type ? item->m_measures.m_hands_positions.hands_offsets[0][offset_type] : item->m_measures.m_hands_attach_real[0];
+		// Offset 0 edits the inertion target (hands_offsets_tune), like the legacy hud_adj_mode tuner;
+		// m_hands_attach_real only follows it below, otherwise the weapon returns to the old target
+		// as soon as the window is closed and inertion resumes.
+		Fvector& position = offset_type ? item->m_measures.m_hands_positions.hands_offsets[0][offset_type] : item->m_measures.m_hands_positions.hands_offsets_tune[0][EHudOffsetType::eDefault];
 		string32 btnName;
 		xr_sprintf(btnName, "Reset##HPosition_%d", (u8)offset_type);
 
@@ -656,7 +659,7 @@ static void HudAdjustDrawItemSettings(attachable_hud_item* item)
 
 		ImGui::SeparatorText("Rotation##HUD");
 
-		Fvector& rotation = offset_type ? item->m_measures.m_hands_positions.hands_offsets[1][offset_type] : item->m_measures.m_hands_attach_real[1];
+		Fvector& rotation = offset_type ? item->m_measures.m_hands_positions.hands_offsets[1][offset_type] : item->m_measures.m_hands_positions.hands_offsets_tune[1][EHudOffsetType::eDefault];
 		xr_sprintf(btnName, "Reset##HRotation_%d", (u8)offset_type);
 		if (ImGui::Button(btnName))
 		{
@@ -732,6 +735,13 @@ static void HudAdjustDrawItemSettings(attachable_hud_item* item)
 			ImGui::TableNextColumn();
 
 			ImGui::EndTable();
+		}
+
+		if (offset_type == EHudOffsetType::eDefault)
+		{
+			// Inertion is paused while this window is open (player_hud::UpdateWeaponOffset), so show the target directly.
+			item->m_measures.m_hands_attach_real[0] = position;
+			item->m_measures.m_hands_attach_real[1] = rotation;
 		}
 
 		if (offset_type == EHudOffsetType::eCollision)
