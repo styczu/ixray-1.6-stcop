@@ -1704,7 +1704,8 @@ bool CActor::UseScopeSecondViewport(CWeapon* pWeapon) const
 
 	// Mode 2: magnifying optics only. Collimators and other sights without scope_texture keep the zoomed screen
 	// (STCoP marks none of them with "collimator", and allow_3d_scope also reaches them from the weapon section).
-	return g_3d_scopes_pip >= 2 && pWeapon->bScopeIsHasTexture;
+	// Mode 3: every 3D sight, collimators included: the screen keeps g_fov, a lens (if the model has one) zooms.
+	return g_3d_scopes_pip >= 3 || (g_3d_scopes_pip >= 2 && pWeapon->bScopeIsHasTexture);
 }
 
 float CActor::ScopeSecondViewportSensFactor(CWeapon* pWeapon) const
