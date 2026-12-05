@@ -148,6 +148,7 @@ public:
 			bool						IsWeaponZoomFovActive	(CWeapon* pWeapon) const;
 			float						WeaponZoomFov		(CWeapon* pWeapon) const;
 			bool						UseScopeSecondViewport	(CWeapon* pWeapon) const;
+			bool						IsUnzoomedSight		(CWeapon* pWeapon) const;
 			float						ScopeSecondViewportSensFactor(CWeapon* pWeapon) const;
 			void						UpdateScopeSecondViewport(CWeapon* pWeapon);
 	void CheckFlyhack();
