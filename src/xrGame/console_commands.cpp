@@ -2749,6 +2749,24 @@ void CCC_RegisterCommands()
 	CMD4(CCC_Float, "fov", &g_base_fov, 5.0f, 180.0f);
 	CMD2(CCC_Boolean, "g_3d_scopes", &g_3d_scopes);
 
+	// Addon options, not saved in user.ltx (see Weapon.cpp).
+	extern int g_adsZoomDelay;
+	extern float g_adsZoomStart;
+	class CCC_AdsZoomDelay : public CCC_Integer
+	{
+	public:
+		CCC_AdsZoomDelay(const char* N, int* V) : CCC_Integer(N, V, 0, 1) {}
+		void Save(IWriter*) override {}
+	};
+	class CCC_AdsZoomStart : public CCC_Float
+	{
+	public:
+		CCC_AdsZoomStart(const char* N, float* V) : CCC_Float(N, V, 0.0f, 1.0f) {}
+		void Save(IWriter*) override {}
+	};
+	CMD2(CCC_AdsZoomDelay, "g_ads_zoom_delay", &g_adsZoomDelay);
+	CMD2(CCC_AdsZoomStart, "g_ads_zoom_start", &g_adsZoomStart);
+
 	// Demo
 	CMD1(CCC_DemoPlay, "demo_play");
 	CMD1(CCC_DemoRecord, "demo_record");
