@@ -144,6 +144,12 @@ public:
 	virtual void						UpdateCL			( );
 	void draw_electrical_fur();
 			void						UpdateLensFOV		(CWeapon* wpn, float value);
+			// Scope picture-in-picture (g_3d_scopes_pip): the lens gets its own view, the screen keeps g_fov.
+			bool						IsWeaponZoomFovActive	(CWeapon* pWeapon) const;
+			float						WeaponZoomFov		(CWeapon* pWeapon) const;
+			bool						UseScopeSecondViewport	(CWeapon* pWeapon) const;
+			float						ScopeSecondViewportSensFactor(CWeapon* pWeapon) const;
+			void						UpdateScopeSecondViewport(CWeapon* pWeapon);
 	void CheckFlyhack();
 			void						UpdatePlayerView	( );
 

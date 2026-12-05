@@ -203,11 +203,14 @@ void CLight_DB::add_light(light* L)
 #if (RENDER==R_R2) || (RENDER==R_R4)
 void CLight_DB::add_light(light* L)
 {
-	if (Device.dwFrame == L->frame_render)
+	// The scope second viewport is rendered before the main view of the same frame;
+	// its own stamp keeps the light available to the main view.
+	const u32 Frame = Device.hudViewportData.isSecondVpPass ? (Device.dwFrame | 0x80000000u) : Device.dwFrame;
+	if (Frame == L->frame_render)
 	{
 		return;
 	}
-	L->frame_render = Device.dwFrame;
+	L->frame_render = Frame;
 	if (RImplementation.o.noshadows)
 	{
 		L->flags.bShadow = false;

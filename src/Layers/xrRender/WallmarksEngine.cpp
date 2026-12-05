@@ -439,6 +439,9 @@ void CWallmarksEngine::Render()
 
 	float	ssaCLIP				= r_ssaDISCARD/4;
 
+	// The scope second viewport draws the same frame again: wallmarks must not age twice or lose their queue.
+	const bool SecondViewport = Device.hudViewportData.isSecondVpPass;
+
 	lock.Enter		();			// Physics may add wallmarks in parallel with rendering
 	
 	for (WMSlotVecIt slot_it=marks.begin(); slot_it!=marks.end(); slot_it++){
@@ -463,11 +466,12 @@ void CWallmarksEngine::Render()
 						}
 						static_wm_render	(W,w_verts);
 					}
-					W->ttl	-= 0.1f*Device.fTimeDelta;	// visible wallmarks fade much slower
-				} else {
+					if (!SecondViewport)
+						W->ttl	-= 0.1f*Device.fTimeDelta;	// visible wallmarks fade much slower
+				} else if (!SecondViewport) {
 					W->ttl	-= Device.fTimeDelta;
 				}
-				if (W->ttl<=EPS){	
+				if (!SecondViewport && W->ttl<=EPS){	
 					static_wm_destroy	(W);
 					*w_it				= slot->static_items.back();
 					slot->static_items.pop_back();
@@ -508,7 +512,8 @@ void CWallmarksEngine::Render()
 					}
 				}
 			}
-			slot->skeleton_items.clear();
+			if (!SecondViewport)
+				slot->skeleton_items.clear();
 		}
 		// Flush stream
 		FlushStream				(hGeom,slot->shader,w_offset,w_verts,w_start,true);
