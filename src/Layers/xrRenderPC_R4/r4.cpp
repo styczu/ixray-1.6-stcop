@@ -133,14 +133,18 @@ static class cl_water_intensity : public RHIShaderConstant::Setup
 static class cl_invP : public RHIShaderConstant::Setup
 {
 	u32 marker = 0;
+	bool marker_second_viewport = false;
 	Fmatrix result{};
 
 	virtual void setup(RHIShaderConstant* C)
 	{
-		if (Device.dwFrame != marker)
+		// The scope second viewport reconstructs G-buffer positions with its own projection, in the same frame.
+		const bool SecondViewport = RImplementation.IsSecondViewportPass();
+		if (Device.dwFrame != marker || SecondViewport != marker_second_viewport)
 		{
-			result.invert44(Device.mProject_saved);
+			result.invert44(SecondViewport ? RImplementation.m_SecondViewportProject : Device.mProject_saved);
 			marker = Device.dwFrame;
+			marker_second_viewport = SecondViewport;
 		}
 
 		RCache.set_c(C, result);

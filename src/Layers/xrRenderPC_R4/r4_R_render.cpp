@@ -968,6 +968,7 @@ void CRender::render_second_viewport()
 	Device.fFOV = Device.hudViewportData.secondVpFov;
 	Device.mProject._11 *= Scale;
 	Device.mProject._22 *= Scale;
+	m_SecondViewportProject = Device.mProject;
 	Device.mFullTransform.mul(Device.mProject, Device.mView);
 	Device.mInvFullTransform.invert44(Device.mFullTransform);
 	Device.mInv3x4FullTransform.invert(Device.mFullTransform);
