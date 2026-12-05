@@ -43,6 +43,12 @@ float parralax_fade(in float2 tc, in float3 Point)
 void main(v2p I, float4 pos2d : SV_POSITION, out IXRayForward O)
 {
 	O = (IXRayForward)0;
+	if (ScopeLensOcclusionPass())
+	{
+		O.Color = 1.0f;
+		return;
+	}
+
     if (m_hud_params.y * m_hud_params.a < 0.0001f)
 	{
 		discard;
@@ -74,7 +80,7 @@ void main(v2p I, float4 pos2d : SV_POSITION, out IXRayForward O)
     float3 final = lerp(t_vp2.xyz, t_base.xyz, t_base.a);
 	float2 vel = 0.0f;
 	
-    O.Color = float4(final.xyz, alpha);
+    O.Color = float4(final.xyz, alpha * ScopeLensVisibility(pos2d.xy));
 #ifndef DISABLE_MOTION_VECTORS
 	O.Velocity = float4(vel, 0.0f, t_base.a * alpha);
 #endif
