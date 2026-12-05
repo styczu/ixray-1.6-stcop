@@ -87,6 +87,12 @@ public:
 	adopt_compiler&			_dx10texture	(const char* _resname, const char* _texname)		{	C->r_dx10Texture(_resname, _texname);		return	*this;		}
 	adopt_dx10sampler		_dx10sampler	(const char* _name)							{	u32 s = C->r_dx10Sampler(_name);			return	adopt_dx10sampler(C,s);	}
 
+	adopt_compiler& ScopeLens(bool Enabled)
+	{
+		C->SH->flags.bScopeLens = Enabled;
+		return *this;
+	}
+
 	adopt_compiler& ScopePostprocess(bool Enabled)
 	{
 		C->SH->flags.ScopePostprocess = Enabled;
@@ -179,6 +185,7 @@ void	CResourceManager::LS_Load			()
 			.def("emissive",					&adopt_compiler::_o_emissive	,return_reference_to<1>())
 			.def("scope",						&adopt_compiler::_o_scope		,return_reference_to<1>())
 			.def("scope_postprocess", &adopt_compiler::ScopePostprocess, return_reference_to<1>())
+			.def("scope_lens", &adopt_compiler::ScopeLens, return_reference_to<1>())
 			.def("distort",						&adopt_compiler::_o_distort		,return_reference_to<1>())
 			.def("wmark",						&adopt_compiler::_o_wmark		,return_reference_to<1>())
 			.def("fog",							&adopt_compiler::_fog			,return_reference_to<1>())

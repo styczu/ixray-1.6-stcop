@@ -649,6 +649,15 @@ static class cl_m_hud_params : public RHIShaderConstant::Setup
 	}
 }    binder_m_hud_params;
 
+// x: second-viewport pixels per pixel of the target the scope lens is drawn into (0: no picture-in-picture).
+static class cl_scope_pip_params : public RHIShaderConstant::Setup
+{
+	virtual void setup(RHIShaderConstant* C)
+	{
+		RCache.set_c(C, RDEVICE.hudViewportData.secondVpLensPixelScale, 0.0f, 0.0f, 0.0f);
+	}
+} binder_scope_pip_params;
+
 static class cl_m_zoom_deviation : public RHIShaderConstant::Setup
 {
 	virtual void setup(RHIShaderConstant* C) {
@@ -891,6 +900,7 @@ void	CBlender_Compile::SetMapping()
 
 	//LVutner: Gunslinger...
 	r_Constant("m_hud_params", &binder_m_hud_params);
+	r_Constant("scope_pip_params", &binder_scope_pip_params);
 	r_Constant("ScopePostprocessActive", &g_ScopePostprocessBinding);
 	r_Constant("m_zoom_deviation", &binder_m_zoom_deviation);
 	r_Constant("m_affects", &binder_affects);

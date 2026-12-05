@@ -131,6 +131,7 @@ ShaderElement::ShaderElement()
 	flags.bEmissive		= false;
 	flags.bScopeMask	= false;
 	flags.ScopePostprocess = true;
+	flags.bScopeLens = false;
 	flags.bDistort		= false;
 	flags.bWmark		= false;
 	flags.bLandscape	= false;
@@ -148,6 +149,7 @@ bool ShaderElement::equal	(ShaderElement& S)
 	}
 	if (flags.bWmark		!= S.flags.bWmark)		return false;
 	if (flags.bLandscape	!= S.flags.bLandscape)	return false;
+	if (flags.bScopeLens != S.flags.bScopeLens) return false;
 	if (flags.bDistort		!= S.flags.bDistort)	return false;
 	if (passes.size() != S.passes.size())			return false;
 	for (u32 p=0; p<passes.size(); p++)
