@@ -103,7 +103,9 @@ void	CRender::render_lights	(light_Package& LP)
 					break;
 
 				source.pop_back();
-				if (L->flags.bOccq && !L->flags.bHudMode)
+				// The scope second viewport runs no occlusion tests: the shadow-caster solver (svis) follows the main view only.
+				const bool UseShadowVisibility = L->flags.bOccq && !L->flags.bHudMode && !RDEVICE.hudViewportData.isSecondVpPass;
+				if (UseShadowVisibility)
 					Lights_LastFrame.push_back(L);
 
 				// render
@@ -141,7 +143,7 @@ void	CRender::render_lights	(light_Package& LP)
 					r_dsgraph_render_subspace(L->SpatialComponent->sector, L->X.S.combine, L->position, true, false, L->ignore_object);
 				}
 
-				if (L->flags.bOccq && !L->flags.bHudMode)
+				if (UseShadowVisibility)
 					L->svis.begin();
 
 				bool bNormal = mapNormalPasses[0][0].size() || mapMatrixPasses[0][0].size();
@@ -186,7 +188,7 @@ void	CRender::render_lights	(light_Package& LP)
 					stats.s_finalclip++;
 				}
 
-				if (L->flags.bOccq && !L->flags.bHudMode)
+				if (UseShadowVisibility)
 					L->svis.end();
 				r_pmask(true, false);
 			}
