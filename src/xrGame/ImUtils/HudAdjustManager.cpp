@@ -587,7 +587,7 @@ static void HudAdjustDrawItemSettings(attachable_hud_item* item)
 		}
 	}
 
-	auto drawPositions = [&](EHudOffsetType offset_type) -> void
+	auto drawPositionsImpl = [&](EHudOffsetType offset_type) -> void
 	{
 		ImGui::SeparatorText("Position##HUD");
 
@@ -798,6 +798,15 @@ static void HudAdjustDrawItemSettings(attachable_hud_item* item)
 		}
 	};
 
+	// Every offset header uses the same widget labels; scope them by offset type
+	// so that fields of two open headers do not share one ImGui ID.
+	auto drawPositions = [&](EHudOffsetType offset_type) -> void
+	{
+		ImGui::PushID(static_cast<int>(offset_type));
+		drawPositionsImpl(offset_type);
+		ImGui::PopID();
+	};
+
 	if (!item->m_model_combined)
 	{
 		if (ImGui::CollapsingHeader("Offset 0 (default)"))
@@ -885,6 +894,7 @@ static void HudAdjustDrawItemSettings(attachable_hud_item* item)
 	{
 		if (ImGui::CollapsingHeader("Torch params"))
 		{
+			ImGui::PushID("Torch");
 			ImGui::SeparatorText("Position##TL");
 	
 			Fvector& position = lt->LightOffset;
@@ -905,9 +915,11 @@ static void HudAdjustDrawItemSettings(attachable_hud_item* item)
 				ImGui::DragFloat("X##TLOffset", &position.x, _delta_pos, -1.0f, 1.0f, "%.6f");
 				ImGui::DragFloat("Y##TLOffset", &position.y, _delta_pos, -1.0f, 1.0f, "%.6f");
 				ImGui::DragFloat("Z##TLOffset", &position.z, _delta_pos, -1.0f, 1.0f, "%.6f");
-	
+
 				ImGui::EndTable();
 			}
+
+			ImGui::PopID();
 		}
 	}
 
@@ -915,6 +927,7 @@ static void HudAdjustDrawItemSettings(attachable_hud_item* item)
 	{
 		if (ImGui::CollapsingHeader("Laser params"))
 		{
+			ImGui::PushID("Laser");
 			ImGui::SeparatorText("Position##TL");
 	
 			Fvector& position = ll->LightOffset;
@@ -959,11 +972,16 @@ static void HudAdjustDrawItemSettings(attachable_hud_item* item)
 				ImGui::DragFloat("X##TLAngle", &angle.x, _delta_rot, -360.0f, 360.0f, "%.6f");
 				ImGui::DragFloat("Y##TLAngle", &angle.y, _delta_rot, -360.0f, 360.0f, "%.6f");
 				ImGui::TableNextColumn();
-	
+
 				ImGui::EndTable();
 			}
+
+			ImGui::PopID();
 		}
 	}
+
+	// Pairs with PushID(item) above; the collapsed-header path pops before returning.
+	ImGui::PopID();
 }
 
 void RenderHUDAdjustManager()
