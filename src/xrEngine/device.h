@@ -72,6 +72,8 @@ public:
 		u32 secondVpFrame = 0;
 		// True only while the renderer draws the second viewport.
 		bool isSecondVpPass = false;
+		// Second-viewport pixels per screen pixel while the renderer draws the scope lenses after upscaling; 0 otherwise.
+		float secondVpLensPixelScale = 0.0f;
 
 		float renderScopeBrightnessValue = 0.0f;
 		float renderScopeBrightnessJitterValue = 0.0f;
