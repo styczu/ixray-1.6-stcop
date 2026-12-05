@@ -875,7 +875,8 @@ void CRender::render_forward()
 					break;
 				}
 			}
-			// Scope picture-in-picture: the lenses sample rt_Accumulator, fill it from the second viewport.
+			// Scope picture-in-picture: the lenses are drawn after upscaling (CRenderTarget::phase_scope_lenses) and
+			// sample the second viewport, kept in rt_SecondVP. The other sorted HUD shaders see the main view.
 			const bool SecondViewport = Device.hudViewportData.isRenderProcess;
 			if (Device.ScopePostprocessActive)
 			{
@@ -892,6 +893,8 @@ void CRender::render_forward()
 				if (SecondViewport)
 				{
 					GRHI->CopySurface(Target->rt_Generic_0->pSurface, Target->rt_SecondVP->pSurface);
+					GRHI->CopySurface(Target->rt_SecondVP->pSurface, Target->rt_Accumulator->pSurface);
+					GRHI->CopySurface(Target->rt_Accumulator->pSurface, Target->rt_Generic_0->pSurface);
 				}
 
 				if (RImplementation.o.dx11_disable_motion_vectors)
@@ -905,11 +908,15 @@ void CRender::render_forward()
 			}
 			else
 			{
-				GRHI->CopySurface(Target->rt_Accumulator->pSurface, (SecondViewport ? Target->rt_SecondVP : Target->rt_Generic_0)->pSurface);
+				GRHI->CopySurface(Target->rt_Accumulator->pSurface, Target->rt_Generic_0->pSurface);
 			}
 		}
 
+		// Drawn before upscaling, the lenses would get the motion vectors of the HUD while the image in them moves
+		// with the world: the temporal upscalers and TAA would smear it.
+		bDeferScopeLenses = Device.hudViewportData.isRenderProcess;
 		r_dsgraph_render_sorted_hud();
+		bDeferScopeLenses = false;
 	}
 }
 
@@ -925,6 +932,19 @@ bool CRender::need_second_viewport() const
 
 	// The game requests it only while the actor aims through a suitable 3D scope (CActor::UpdateScopeSecondViewport).
 	return Device.hudViewportData.isRenderActive && Device.IsSecondVpRequested();
+}
+
+// Render resolution is lower than the display with the upscalers. Capped at 1.5 (DLSS/FSR Quality): the second
+// viewport then still covers the middle two thirds of the screen height in every scaling mode.
+float CRender::SecondViewportPixelScale() const
+{
+	const float RenderWidth = RCache.get_width();
+	if (RenderWidth <= 0.0f)
+	{
+		return 1.0f;
+	}
+
+	return clampr(RCache.get_target_width() / RenderWidth, 1.0f, 1.5f);
 }
 
 // The scene seen through the scope: same camera position and direction, narrower FOV, no HUD.
@@ -963,9 +983,11 @@ void CRender::render_second_viewport()
 	const float Saved_r_ssaGLOD_start = r_ssaGLOD_start;
 	const float Saved_r_ssaGLOD_end = r_ssaGLOD_end;
 
-	// Scope camera: the main projection magnified around the screen centre.
-	const float Scale = Device.SecondVpProjectScale();
-	Device.fFOV = Device.hudViewportData.secondVpFov;
+	// Scope camera: the main projection magnified around the screen centre. The lenses are drawn at display
+	// resolution, so the image is magnified further, to about one of its pixels per display pixel: the render
+	// target then covers only the middle of the screen, where the lens is.
+	const float Scale = Device.SecondVpProjectScale() * SecondViewportPixelScale();
+	Device.fFOV = rad2deg(2.0f * atanf(tanf(deg2rad(Device.hudViewportData.secondVpFov) * 0.5f) / SecondViewportPixelScale()));
 	Device.mProject._11 *= Scale;
 	Device.mProject._22 *= Scale;
 	m_SecondViewportProject = Device.mProject;
