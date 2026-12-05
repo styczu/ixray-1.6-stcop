@@ -52,7 +52,9 @@ float parralax_fade(in float2 tc, in float3 Point)
 	float3 viewDir = mul(transpose(TBN),-Point);
  	viewDir = normalize(viewDir);
 	
-	tc.xy = tc.xy - viewDir.xy/viewDir.z * 1.0f;
+	// Depth of the simulated tube behind the lens, in lens diameters (upstream: 1.0). A shorter tube
+	// darkens less of the lens when the eyepiece is close to the eye.
+	tc.xy = tc.xy - viewDir.xy/viewDir.z * 0.5f;
 	return smoothstep(0.5, 0.4, length(tc.xy - 0.5));
 }
 
