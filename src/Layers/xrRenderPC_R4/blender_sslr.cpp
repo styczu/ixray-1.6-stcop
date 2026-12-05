@@ -19,6 +19,7 @@ void CBlender_sslr::Compile(CBlender_Compile& C)
         C.r_dx10Texture("s_diffuse", r2_RT_albedo);
 
         C.r_dx10Texture("s_image", r2_RT_generic);
+        C.r_dx10Texture("s_second_vp", r2_RT_second_vp);	// scope picture-in-picture, sslr_svp_params
         C.r_dx10Texture("s_velocity", r2_RT_velocity);
         C.r_dx10Texture("s_half_depth", r2_RT_half_depth);
 
