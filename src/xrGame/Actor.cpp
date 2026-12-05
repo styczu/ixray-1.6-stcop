@@ -114,6 +114,9 @@ Flags32			psActorFlags={AF_DISABLE_CONDITION_TEST|AF_AUTO_PICKUP|AF_RUN_BACKWARD
 ENGINE_API extern float		psHUD_FOV;
 ENGINE_API extern bool		g_3d_scopes;
 ENGINE_API extern int		g_3d_scopes_pip;
+// false: iron sights, collimators, the grenade launcher sight and the alternative aim do not zoom the screen,
+// with any g_3d_scopes and g_3d_scopes_pip (console command g_sights_zoom, saved in user.ltx).
+bool					g_sights_zoom = true;
 
 void CActor::OnFrame()
 {
@@ -1651,7 +1654,7 @@ float CActor::currentFOV()
 	if (IsWeaponZoomFovActive(pWeapon))
 	{
 		// With the scope picture-in-picture only the lens shows the zoomed view;
-		// g_3d_scopes_pip 3 also drops the zoom of sights without magnification.
+		// g_sights_zoom 0 drops the zoom of sights without magnification.
 		if (UseScopeSecondViewport(pWeapon) || IsUnzoomedSight(pWeapon))
 		{
 			return g_fov;
@@ -1703,7 +1706,7 @@ bool CActor::UseScopeSecondViewport(CWeapon* pWeapon) const
 		return true;
 	}
 
-	// Mode 2 and 3: magnifying optics only. Collimators and other sights without scope_texture have no lens that
+	// Mode 2: magnifying optics only. Collimators and other sights without scope_texture have no lens that
 	// shows the second viewport (STCoP marks none of them with "collimator", and allow_3d_scope also reaches them
 	// from the weapon section).
 	return g_3d_scopes_pip >= 2 && pWeapon->bScopeIsHasTexture;
@@ -1711,9 +1714,10 @@ bool CActor::UseScopeSecondViewport(CWeapon* pWeapon) const
 
 bool CActor::IsUnzoomedSight(CWeapon* pWeapon) const
 {
-	// g_3d_scopes_pip 3: iron sights, collimators, the grenade launcher sight and the alternative aim keep g_fov,
-	// without a second viewport. Optics (scope_texture or need_lens_frame) keep their own behaviour.
-	if (!g_3d_scopes || g_3d_scopes_pip < 3 || pWeapon == nullptr)
+	// g_sights_zoom 0: iron sights, collimators, the grenade launcher sight and the alternative aim keep g_fov,
+	// without a second viewport, with 3D scopes on or off. Optics (scope_texture or need_lens_frame) keep their
+	// own behaviour: a 2D overlay or the zoomed screen, or the second viewport per g_3d_scopes_pip.
+	if (g_sights_zoom || pWeapon == nullptr)
 	{
 		return false;
 	}
