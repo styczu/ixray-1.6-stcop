@@ -60,6 +60,10 @@ public:
 #endif
 	R_dsgraph::mapSorted_T										mapHUDDistort;
 
+	// Scope picture-in-picture: lens nodes skipped by r_dsgraph_render_sorted_hud and drawn after upscaling.
+	bool														bDeferScopeLenses = false;
+	xr_vector<R_dsgraph::_MatrixItemS>							lstDeferredScopeLenses;
+
 	xr_vector<R_dsgraph::_LodItem,render_alloc<R_dsgraph::_LodItem> >	lstLODs		;
 	xr_vector<int,render_alloc<int> >									lstLODgroups;
 	xr_vector<ISpatialShared>				lstRenderables;
@@ -155,6 +159,7 @@ public:
 	void		r_dsgraph_render_lods							(bool	_setup_zb,	bool _clear);
 	void		r_dsgraph_render_sorted							(bool hud_render = true);
 	void		r_dsgraph_render_sorted_hud						();
+	void		r_dsgraph_render_deferred_scope_lenses			();
 	void		r_dsgraph_render_emissive						();
 	void		r_dsgraph_render_scope							();
 	void		r_dsgraph_render_wmarks							();
