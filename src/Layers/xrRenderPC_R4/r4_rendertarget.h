@@ -111,6 +111,10 @@ public:
 
 	ref_rt						rt_Generic_0;		// 32bit		(r,g,b,a)				// post-process, intermidiate results, etc.
 	ref_rt						rt_SecondVP;		// scope picture-in-picture: the scene of the second viewport, same size and format as rt_Generic_0
+	// Scope picture-in-picture: where the HUD in front hides the lenses, at render resolution. Drawn into the _Draw
+	// target and copied into the other one, which the lens shaders bind (a target must not be read while drawn into).
+	ref_rt						rt_ScopeLensOcclusion;
+	ref_rt						rt_ScopeLensOcclusionDraw;
 	ref_rt						rt_Generic_1;		// 32bit		(r,g,b,a)				// post-process, intermidiate results, etc.
 	//	Igor: for volumetric lights
 	ref_rt						rt_Generic_2;		// 32bit		(r,g,b,a)				// post-process, intermidiate results, etc.
@@ -336,6 +340,7 @@ public:
 	void						init_dlss();
 	bool						phase_dlss();
 	void						phase_scale				();
+	void						phase_scope_lens_occlusion	();
 	void						phase_scope_lenses		();
 
 	void						copy_position			();
