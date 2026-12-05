@@ -762,6 +762,8 @@ void CActor::IR_OnMouseMove(int dx, int dy)
 
 	if (CWeapon* wpn = iitem != nullptr ? iitem->cast_weapon() : nullptr)
 	{
+		scale *= ScopeSecondViewportSensFactor(wpn);
+
 		if (!wpn->IsGrenadeMode() && wpn->IsLensedScopeInstalled() && !wpn->IsAltZoomed())
 		{
 			float zoom_scale = scale * (wpn->GetLensFOV() * 0.02f);
@@ -821,6 +823,8 @@ void CActor::IR_OnGyroscopeMove(Fvector3 value)
 
 	if (CWeapon* wpn = iitem != nullptr ? iitem->cast_weapon() : nullptr)
 	{
+		scale *= ScopeSecondViewportSensFactor(wpn);
+
 		if (!wpn->IsGrenadeMode() && wpn->IsLensedScopeInstalled() && !wpn->IsAltZoomed())
 		{
 			float zoom_scale = scale * (wpn->GetLensFOV() * 0.02f);
@@ -877,6 +881,8 @@ void CActor::IR_OnTouchpadMove(Fvector2 value)
 
 	if (CWeapon* wpn = iitem != nullptr ? iitem->cast_weapon() : nullptr)
 	{
+		scale *= ScopeSecondViewportSensFactor(wpn);
+
 		if (!wpn->IsGrenadeMode() && wpn->IsLensedScopeInstalled() && !wpn->IsAltZoomed())
 		{
 			float zoom_scale = scale * (wpn->GetLensFOV() * 0.02f);
@@ -1007,6 +1013,8 @@ void CActor::IR_GamepadUpdateStick(int id, Fvector2 value)
 
 		if (CWeapon* wpn = iitem != nullptr ? iitem->cast_weapon() : nullptr)
 		{
+			scale *= ScopeSecondViewportSensFactor(wpn);
+
 			if (!wpn->IsGrenadeMode() && wpn->IsLensedScopeInstalled() && !wpn->IsAltZoomed())
 			{
 				float zoom_scale = scale * (wpn->GetLensFOV() * 0.02f);
