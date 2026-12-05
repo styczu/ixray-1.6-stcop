@@ -77,13 +77,26 @@ void main(uint2 DTid : SV_DispatchThreadID, uint2 Gid : SV_GroupID, uint GI : SV
 	StartPoint += !isHUDRender ? O.Normal * 0.025f : 0.0f;
 	float4 SSLR = FastViewReflectionsSSR(StartPoint, Reflection, isHUDRender);
 	
-	float4 EndProj = mul(O.Depth < 0.02f ? m_P_hud : m_P, float4(SSLR.xyz, 1.0f));
-	EndProj.xy = EndProj.xy * rcp(EndProj.w) * float2(0.5f, -0.5f) + 0.5f;
-	
-	EndProj.xy += s_velocity.SampleLevel(smp_rtlinear, EndProj.xy, 0).xy * float2(-0.5f, 0.5f);
-	SSLR *= GetBorderAtten(EndProj.xy);
-	
-	Final = s_image.SampleLevel(smp_rtlinear, EndProj.xy, 0.0);
+	[branch]
+	if (sslr_svp_params.x != 0.0f)
+	{
+		// Scope second viewport: the hit comes from its own previous frame, see SecondVpReflectionUV.
+		bool Valid;
+		float2 HitUV = SecondVpReflectionUV(SSLR.xyz, Valid);
+		SSLR *= GetBorderAtten(HitUV);
+		SSLR.w *= Valid;
+		Final = s_second_vp.SampleLevel(smp_rtlinear, HitUV, 0.0);
+	}
+	else
+	{
+		float4 EndProj = mul(O.Depth < 0.02f ? m_P_hud : m_P, float4(SSLR.xyz, 1.0f));
+		EndProj.xy = EndProj.xy * rcp(EndProj.w) * float2(0.5f, -0.5f) + 0.5f;
+		
+		EndProj.xy += s_velocity.SampleLevel(smp_rtlinear, EndProj.xy, 0).xy * float2(-0.5f, 0.5f);
+		SSLR *= GetBorderAtten(EndProj.xy);
+		
+		Final = s_image.SampleLevel(smp_rtlinear, EndProj.xy, 0.0);
+	}
 	
 	if(!isHUDRender)
 	{

@@ -10,6 +10,23 @@
 // #define VSLR_SLOW_BREAK	
 // #define SSLR_SLOW_BREAK
 
+// Scope picture-in-picture second viewport, world SSLR (sslr_render.cs.hlsl). s_image and the previous-frame matrices
+// belong to the main view, whose picture holds the HUD and the lens with its reticle. sslr_svp_params.x: 1 = take
+// reflections from the previous frame of the second viewport (s_second_vp) through sslr_svp_reproject (view space to
+// its clip space), -1 = there is no such frame (no screen-space reflections), 0 = main view. Water reflections
+// (ScreenSpaceLocalReflections) still sample the main view: the water pixel shader has no free texture slot to spare.
+uniform float4 sslr_svp_params;
+uniform float4x4 sslr_svp_reproject;
+Texture2D s_second_vp;
+
+// Texture coordinates of a view-space point in the previous second-viewport frame.
+float2 SecondVpReflectionUV(float3 Point, out bool Valid)
+{
+	float4 Proj = mul(sslr_svp_reproject, float4(Point, 1.0f));
+	Valid = sslr_svp_params.x > 0.0f && Proj.w > 0.0f;
+	return Proj.xy * rcp(max(Proj.w, 1e-6f)) * float2(0.5f, -0.5f) + 0.5f;
+}
+
 float3 gbuf_unpack_position(float2 uv)
 {
 	float4 Point = float4
