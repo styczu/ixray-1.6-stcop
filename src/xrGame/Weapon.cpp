@@ -4239,12 +4239,24 @@ bool CWeapon::IsCollimatorInstalled() const
 // Addon options (g_ads_zoom_delay, g_ads_zoom_start console commands), not saved in user.ltx.
 // 0 (default): original behavior, the aiming FOV changes as soon as aiming starts.
 int g_adsZoomDelay = 0;
-// Part of the ADS animation (zoom_rotate_time) after which the aiming FOV starts to change.
+// Part of the ADS animation after which the aiming FOV starts to change. The animation is the
+// move to the aim position (zoom_rotate_time) or the anm_idle_aim_start motion, whichever is longer.
 float g_adsZoomStart = 1.0f;
 
 bool CWeapon::IsAdsZoomFovWaiting() const
 {
-	if (!g_adsZoomDelay || m_zoom_params.m_fZoomRotationFactor >= g_adsZoomStart)
+	if (!g_adsZoomDelay)
+	{
+		return false;
+	}
+
+	float progress = m_zoom_params.m_fZoomRotationFactor;
+	if (m_bIsAimStarted && m_dwAimStartMotionLength > 0)
+	{
+		progress = std::min(progress, float(Device.dwTimeGlobal - m_dwAimStartMotionTime) / float(m_dwAimStartMotionLength));
+	}
+
+	if (progress >= g_adsZoomStart)
 	{
 		return false;
 	}
