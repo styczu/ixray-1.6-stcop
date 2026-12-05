@@ -1650,8 +1650,9 @@ float CActor::currentFOV()
 
 	if (IsWeaponZoomFovActive(pWeapon))
 	{
-		// With the scope picture-in-picture only the lens shows the zoomed view.
-		if (UseScopeSecondViewport(pWeapon))
+		// With the scope picture-in-picture only the lens shows the zoomed view;
+		// g_3d_scopes_pip 3 also drops the zoom of sights without magnification.
+		if (UseScopeSecondViewport(pWeapon) || IsUnzoomedSight(pWeapon))
 		{
 			return g_fov;
 		}
@@ -1702,9 +1703,33 @@ bool CActor::UseScopeSecondViewport(CWeapon* pWeapon) const
 		return true;
 	}
 
-	// Mode 2: magnifying optics only. Collimators and other sights without scope_texture keep the zoomed screen
-	// (STCoP marks none of them with "collimator", and allow_3d_scope also reaches them from the weapon section).
+	// Mode 2 and 3: magnifying optics only. Collimators and other sights without scope_texture have no lens that
+	// shows the second viewport (STCoP marks none of them with "collimator", and allow_3d_scope also reaches them
+	// from the weapon section).
 	return g_3d_scopes_pip >= 2 && pWeapon->bScopeIsHasTexture;
+}
+
+bool CActor::IsUnzoomedSight(CWeapon* pWeapon) const
+{
+	// g_3d_scopes_pip 3: iron sights, collimators, the grenade launcher sight and the alternative aim keep g_fov,
+	// without a second viewport. Optics (scope_texture or need_lens_frame) keep their own behaviour.
+	if (!g_3d_scopes || g_3d_scopes_pip < 3 || pWeapon == nullptr)
+	{
+		return false;
+	}
+
+	// A 2D overlay (2D scopes, binoculars) needs the zoomed screen.
+	if (pWeapon->ZoomTexture() != nullptr)
+	{
+		return false;
+	}
+
+	if (pWeapon->IsGrenadeMode() || pWeapon->IsAltZoomed())
+	{
+		return true;
+	}
+
+	return !(pWeapon->IsScopeAttached() && (pWeapon->bScopeIsHasTexture || pWeapon->IsLensedScopeInstalled()));
 }
 
 float CActor::ScopeSecondViewportSensFactor(CWeapon* pWeapon) const
