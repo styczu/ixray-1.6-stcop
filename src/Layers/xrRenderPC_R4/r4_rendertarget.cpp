@@ -546,6 +546,8 @@ CRenderTarget::CRenderTarget()
 
 		rt_Generic_0.create(r2_RT_generic0, s_dwWidth, s_dwHeight, HDR_Format);
 		rt_SecondVP.create(r2_RT_second_vp, s_dwWidth, s_dwHeight, HDR_Format);
+		rt_ScopeLensOcclusion.create(r2_RT_scope_lens_occlusion, s_dwWidth, s_dwHeight, ERHI_FORMAT::R8_UNORM);
+		rt_ScopeLensOcclusionDraw.create(r2_RT_scope_lens_occlusion_draw, s_dwWidth, s_dwHeight, ERHI_FORMAT::R8_UNORM);
 		rt_Generic_2.create(r2_RT_generic2, s_dwWidth, s_dwHeight, HDR_Format);
 
 		rt_Velocity.create(r2_RT_velocity, s_dwWidth, s_dwHeight, ERHI_FORMAT::R16G16_SNORM);
