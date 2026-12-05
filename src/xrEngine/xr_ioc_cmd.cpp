@@ -659,6 +659,8 @@ public		:
 ENGINE_API float psHUD_FOV_def = 33.75f;
 ENGINE_API float psHUD_FOV = psHUD_FOV_def;
 ENGINE_API bool g_3d_scopes = false;
+// Scope picture-in-picture (R4): 0 = off, 1 = scopes with need_lens_frame, 2 = also other 3D scopes.
+ENGINE_API int g_3d_scopes_pip = 1;
 ENGINE_API bool turn_nvg = false;
 ENGINE_API bool ui_3d_cursor = false;
 ENGINE_API Fcolor nvg_color;

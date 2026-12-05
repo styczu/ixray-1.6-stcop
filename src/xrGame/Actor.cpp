@@ -112,6 +112,8 @@ static Fvector	vFootExt;
 Flags32			psActorFlags={AF_DISABLE_CONDITION_TEST|AF_AUTO_PICKUP|AF_RUN_BACKWARD|AF_IMPORTANT_SAVE|AF_DISPLAY_VOICE_ICON| AF_HIT_SLOWMO };
 
 ENGINE_API extern float		psHUD_FOV;
+ENGINE_API extern bool		g_3d_scopes;
+ENGINE_API extern int		g_3d_scopes_pip;
 
 void CActor::OnFrame()
 {
@@ -1646,24 +1648,92 @@ float CActor::currentFOV()
 	
 	CWeapon* pWeapon = inventory().ActiveItem() ? inventory().ActiveItem()->cast_weapon() : nullptr;
 
-	if (eacFreeLook != cam_active && pWeapon && pWeapon->IsZoomed() && (!pWeapon->ZoomTexture() || (!pWeapon->IsRotatingToZoom() && pWeapon->ZoomTexture())) &&
-		!(eacFirstEye == cam_active && pWeapon->IsAdsZoomFovWaiting()))
+	if (IsWeaponZoomFovActive(pWeapon))
 	{
-		static const bool isAltFovCalc = EngineExternal()[EEngineExternalGame::EnableAlternateZoomFovCalc];
-		if (isAltFovCalc)
+		// With the scope picture-in-picture only the lens shows the zoomed view.
+		if (UseScopeSecondViewport(pWeapon))
 		{
-			float fov = (g_fov / 2.f) * PI / 180.f;
-			return (2.f * atan(tan(fov) / pWeapon->GetZoomFactor()) * 180.f / PI);
+			return g_fov;
 		}
-		else
-		{
-			return pWeapon->GetZoomFactor() * (0.75f) + SprintFov;
-		}
+
+		return WeaponZoomFov(pWeapon);
 	}
 	else
 	{
 		return g_fov;
 	}
+}
+
+bool CActor::IsWeaponZoomFovActive(CWeapon* pWeapon) const
+{
+	return eacFreeLook != cam_active && pWeapon && pWeapon->IsZoomed() && (!pWeapon->ZoomTexture() || (!pWeapon->IsRotatingToZoom() && pWeapon->ZoomTexture())) &&
+		!(eacFirstEye == cam_active && pWeapon->IsAdsZoomFovWaiting());
+}
+
+float CActor::WeaponZoomFov(CWeapon* pWeapon) const
+{
+	static const bool isAltFovCalc = EngineExternal()[EEngineExternalGame::EnableAlternateZoomFovCalc];
+	if (isAltFovCalc)
+	{
+		float fov = (g_fov / 2.f) * PI / 180.f;
+		return (2.f * atan(tan(fov) / pWeapon->GetZoomFactor()) * 180.f / PI);
+	}
+	else
+	{
+		return pWeapon->GetZoomFactor() * (0.75f) + m_SprintFovFactor * fSprintFactor;
+	}
+}
+
+bool CActor::UseScopeSecondViewport(CWeapon* pWeapon) const
+{
+	if (!g_3d_scopes || g_3d_scopes_pip <= 0 || !psDeviceFlags.test(rsR4))
+	{
+		return false;
+	}
+
+	if (pWeapon == nullptr || pWeapon->IsGrenadeMode() || pWeapon->IsAltZoomed() || !pWeapon->IsScopeAttached() ||
+		!pWeapon->Allow3DScopes() || pWeapon->IsCollimatorInstalled())
+	{
+		return false;
+	}
+
+	return pWeapon->IsLensedScopeInstalled() || g_3d_scopes_pip >= 2;
+}
+
+float CActor::ScopeSecondViewportSensFactor(CWeapon* pWeapon) const
+{
+	// rel1.4 scales the look speed by the zoomed camera FOV; keep that when only the lens zooms.
+	if (!IsWeaponZoomFovActive(pWeapon) || !UseScopeSecondViewport(pWeapon) || g_fov <= EPS)
+	{
+		return 1.0f;
+	}
+
+	return WeaponZoomFov(pWeapon) / g_fov;
+}
+
+void CActor::UpdateScopeSecondViewport(CWeapon* pWeapon)
+{
+	auto& Data = Device.hudViewportData;
+
+	// The lens shows the scene only above half of the aim transition (model_scope_lense*.ps.hlsl).
+	const bool Active = pWeapon != nullptr && Data.isRenderActive && cam_active == eacFirstEye &&
+		pWeapon->GetAimFactor() > 0.5f && UseScopeSecondViewport(pWeapon);
+
+	if (!Active)
+	{
+		Data.isSecondVpActive = false;
+		Data.secondVpFov = 0.0f;
+		return;
+	}
+
+	// The field of view rel1.4 gives the whole screen with this scope, applied to the scope image only.
+	float TargetFov = pWeapon->IsLensedScopeInstalled() ? pWeapon->GetLensFOV() : WeaponZoomFov(pWeapon);
+	TargetFov = clampr(TargetFov, 1.0f, g_fov);
+
+	// Mouse wheel zoom: smoothed like the camera FOV (cam_fov_inert).
+	Data.secondVpFov = Data.isSecondVpActive ? _inertion(Data.secondVpFov, TargetFov, psCamFovInert) : TargetFov;
+	Data.isSecondVpActive = true;
+	Data.secondVpFrame = Device.dwFrame;
 }
 
 float	NET_Jump = 0;
@@ -1779,6 +1849,12 @@ bool hovering_checker(CActor* who)
 void CActor::UpdateLensFOV(CWeapon* wpn, float value)
 {
 	if (wpn == nullptr)
+	{
+		return;
+	}
+
+	// With the scope picture-in-picture the lens FOV goes to the second viewport (UpdateScopeSecondViewport).
+	if (UseScopeSecondViewport(wpn))
 	{
 		return;
 	}
@@ -2269,6 +2345,7 @@ void CActor::UpdateCL()
 			Device.hudViewportData.renderScopeBrightnessValue = pWeapon->m_lens_night_brightness.cur_value;
 			Device.hudViewportData.renderScopeBrightnessJitterValue = pWeapon->m_lens_night_brightness.jitter;
 			Device.hudViewportData.ScopeAberration = pWeapon->ScopeAberration;
+			UpdateScopeSecondViewport(pWeapon);
 		}
 	}
 	else
@@ -2285,6 +2362,7 @@ void CActor::UpdateCL()
 			Device.hudViewportData.renderScopeBrightnessValue = 0.0f;
 			Device.hudViewportData.renderScopeBrightnessJitterValue = 0.0f;
 			Device.hudViewportData.ScopeAberration = 0.0f;
+			UpdateScopeSecondViewport(nullptr);
 
 			// Switch back to third-person if was forced
 			if (bLook_cam_fp_zoom && cam_active == eacFirstEye) {
