@@ -150,6 +150,7 @@ public:
 
 	bool is_render_cubemap = false;
 	bool m_bSecondViewportPass = false;
+	Fmatrix m_SecondViewportProject{};	// projection of the scope second viewport (m_invP)
 
 public:
 	ShaderElement*					rimp_select_sh_static		(dxRender_Visual	*pVisual, float cdist_sq);
