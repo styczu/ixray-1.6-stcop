@@ -63,7 +63,15 @@ public:
 		float renderZoomFactor = 1.0f;
 		float renderZoomRotateFactor = 0.0f;
 		bool isRenderActive = false;
+		// Set by the renderer for the main pass of a frame whose second viewport (scope PiP) has been rendered.
 		bool isRenderProcess = false;
+
+		// Scope picture-in-picture: requested by the game for this frame with the field of view of the scope image.
+		bool isSecondVpActive = false;
+		float secondVpFov = 0.0f;
+		u32 secondVpFrame = 0;
+		// True only while the renderer draws the second viewport.
+		bool isSecondVpPass = false;
 
 		float renderScopeBrightnessValue = 0.0f;
 		float renderScopeBrightnessJitterValue = 0.0f;
@@ -233,6 +241,25 @@ public:
 
 	virtual void	Pause							(bool bOn, bool bTimer, bool bSound, const char* reason);
 	bool	Paused							();
+
+	// Scope picture-in-picture (g_3d_scopes_pip) requested by the game this frame; objects are not updated
+	// while paused, so the last request stays valid then.
+	bool IsSecondVpRequested()
+	{
+		return hudViewportData.isSecondVpActive && (hudViewportData.secondVpFrame == dwFrame || Paused()) &&
+			hudViewportData.secondVpFov > 0.0f && fFOV > 0.0f;
+	}
+
+	// How much the scope picture-in-picture magnifies normalized screen coordinates (1 without it).
+	float SecondVpProjectScale()
+	{
+		if (!IsSecondVpRequested())
+		{
+			return 1.0f;
+		}
+
+		return tanf(deg2rad(fFOV) * 0.5f) / tanf(deg2rad(hudViewportData.secondVpFov) * 0.5f);
+	}
 
 	// Scene control
 	virtual void PreCache							(u32 amount, bool b_draw_loadscreen, bool b_wait_user_input);
