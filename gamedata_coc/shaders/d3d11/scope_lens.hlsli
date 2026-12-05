@@ -2,7 +2,35 @@
 #define SCOPE_LENS_HLSLI
 
 // x: second-viewport pixels per pixel of the target the lens is drawn into; 0 without the scope picture-in-picture.
+// y: 1 while the renderer marks where the HUD in front hides the lenses (ScopeLensOcclusionPass).
+// zw: shift from a display pixel to s_scope_lens_occlusion, in texture coordinates (TAA jitter of that target).
 uniform float4 scope_pip_params;
+// Render resolution; 1 where the HUD drawn before the lenses hides them. Valid with scope_pip_params.x > 0.
+Texture2D s_scope_lens_occlusion;
+
+// The lens is drawn after upscaling without a depth buffer: the renderer first draws it at render resolution with
+// the depth test inverted, and the lens shaders then output 1 (geometry coverage only).
+bool ScopeLensOcclusionPass()
+{
+	return scope_pip_params.y > 0.5f;
+}
+
+// Share of this display pixel where the lens is not hidden by the HUD in front of it (scope housing, weapon).
+// Filtered, so the edge of the housing stays smooth at display resolution.
+float ScopeLensVisibility(float2 ScreenPosition)
+{
+	[branch]
+	if (scope_pip_params.x > 0.0f && scope_pip_params.y < 0.5f)
+	{
+		// s_scope_ui has display resolution, the target of the lenses with the picture-in-picture.
+		uint Width, Height;
+		s_scope_ui.GetDimensions(Width, Height);
+		float2 UV = ScreenPosition / float2(Width, Height) + scope_pip_params.zw;
+		return 1.0f - s_scope_lens_occlusion.SampleLevel(smp_rtlinear, UV, 0).r;
+	}
+
+	return 1.0f;
+}
 
 // Where the lens samples the scene. Without the scope picture-in-picture: the screen pixel behind the lens.
 // With it the renderer draws the lens after upscaling, at display resolution, and the scene comes from the second
