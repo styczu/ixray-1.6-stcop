@@ -153,6 +153,9 @@ public:
 	bool is_render_cubemap = false;
 	bool m_bSecondViewportPass = false;
 	Fmatrix m_SecondViewportProject{};	// projection of the scope second viewport (m_invP)
+	// Previous second-viewport frame, whose picture rt_SecondVP still holds when the next one draws its reflections.
+	Fmatrix m_SecondViewportPrevFullTransform{};
+	u32 m_SecondViewportPrevFrame = 0;
 
 public:
 	ShaderElement*					rimp_select_sh_static		(dxRender_Visual	*pVisual, float cdist_sq);

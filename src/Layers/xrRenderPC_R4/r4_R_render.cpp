@@ -997,6 +997,18 @@ void CRender::render_second_viewport()
 	RCache.set_xform_view(Device.mView);
 	RCache.set_xform_project(Device.mProject);
 
+	// Screen-space reflections (SSLR, water) would sample rt_Generic and the main view's previous-frame matrices: the
+	// main view with the lens and its reticle. They sample the previous frame of this viewport instead, which
+	// rt_SecondVP holds until this pass ends, reprojected from the current view space.
+	{
+		Fmatrix InvView;
+		InvView.invert(Device.mView);
+		Device.hudViewportData.secondVpSslrReproject.mul(m_SecondViewportPrevFullTransform, InvView);
+		Device.hudViewportData.secondVpSslrMode = m_SecondViewportPrevFrame + 1 == Device.dwFrame ? 1.0f : -1.0f;
+		m_SecondViewportPrevFullTransform = Device.mFullTransform;
+		m_SecondViewportPrevFrame = Device.dwFrame;
+	}
+
 	// Level of detail and small-object culling for the magnified view (CRender::Calculate).
 	{
 		IRender_Target* T = getTarget();
@@ -1164,6 +1176,7 @@ void CRender::render_second_viewport()
 
 	m_bSecondViewportPass = false;
 	Device.hudViewportData.isSecondVpPass = false;
+	Device.hudViewportData.secondVpSslrMode = 0.0f;
 
 	Device.fFOV = SavedFov;
 	Device.mProject = SavedProject;
