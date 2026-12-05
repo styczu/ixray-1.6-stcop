@@ -3643,7 +3643,11 @@ void CWeaponMagazined::PlayAnimIdle()
 		{
 			m_bIsAimStarted = true;
 			m_bIsAimAnimationPlaying = true;
-			PlayHUDMotion(SetCurrentStateAnimation("anm_idle_aim_start"), EHudMixType::eMixAll, GetState());
+			m_dwAimStartMotionTime = Device.dwTimeGlobal;
+			const u32 length = PlayHUDMotion(SetCurrentStateAnimation("anm_idle_aim_start"), EHudMixType::eMixAll, GetState());
+			// A motion that starts late (after sprint or hip fire) must not take back a zoom that is already released.
+			extern float g_adsZoomStart;
+			m_dwAimStartMotionLength = m_zoom_params.m_fZoomRotationFactor < g_adsZoomStart ? length : 0;
 			return;
 		}
 
