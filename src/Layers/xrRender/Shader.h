@@ -138,6 +138,7 @@ public:
 		u32 bLandscape	:	1;
 		u32 bScopeMask	:	1;
 		u32 ScopePostprocess : 1;
+		u32 bScopeLens : 1; // 3D scope lens; drawn after upscaling when the scope second viewport is active
 	};
 public:
 	Sflags								flags;
