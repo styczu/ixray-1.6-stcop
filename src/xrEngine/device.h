@@ -74,6 +74,11 @@ public:
 		bool isSecondVpPass = false;
 		// Second-viewport pixels per screen pixel while the renderer draws the scope lenses after upscaling; 0 otherwise.
 		float secondVpLensPixelScale = 0.0f;
+		// True while the renderer marks where the HUD hides the scope lenses (scope_pip_params.y).
+		bool isSecondVpLensOcclusionPass = false;
+		// Shift from a display pixel to the lens occlusion target, in texture coordinates: that target has the TAA
+		// jitter of its frame, the upscaled image has none (scope_pip_params.zw).
+		Fvector2 secondVpLensOcclusionOffset = {0.0f, 0.0f};
 		// Screen-space reflections of the second viewport (sslr_svp_params): 1 = from its previous frame through
 		// secondVpSslrReproject (view space to that frame's clip space), -1 = no previous frame; 0 outside the pass.
 		float secondVpSslrMode = 0.0f;
