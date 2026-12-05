@@ -3697,6 +3697,36 @@ bool CWeapon::render_item_ui_query()
 	return res;
 }
 
+// Draws the 2D scope overlay with its colour scaled, so that the reticle follows the
+// scope_brightness keys like in lensed scopes. Black mask and lines stay black.
+static void DrawScopeDimmed(CUIStatic* scope, float factor)
+{
+	xr_vector<std::pair<CUIStatic*, u32>> original;
+	const auto scale = [factor](u32 channel) { return u32(iFloor(channel * factor + 0.5f)); };
+	const auto dim = [&](CUIStatic* item)
+	{
+		const u32 color = item->GetTextureColor();
+		original.emplace_back(item, color);
+		item->SetTextureColor(color_rgba(scale(color_get_R(color)), scale(color_get_G(color)), scale(color_get_B(color)), color_get_A(color)));
+	};
+
+	dim(scope);
+	for (CUIWindow* child : scope->GetChildWndList())
+	{
+		if (CUIStatic* item = smart_cast<CUIStatic*>(child))
+		{
+			dim(item);
+		}
+	}
+
+	scope->Draw();
+
+	for (const auto& [item, color] : original)
+	{
+		item->SetTextureColor(color);
+	}
+}
+
 void CWeapon::render_item_ui()
 {
 	if (m_zoom_params.m_sUseBinocularVision.size() > 0)
@@ -3707,8 +3737,19 @@ void CWeapon::render_item_ui()
 		}
 	}
 
-	ZoomTexture()->Update	();
-	ZoomTexture()->Draw		();
+	CUIStatic* scope = ZoomTexture();
+	scope->Update();
+
+	// A switchable_zoom_wnd overlay shows the chosen step with its own pictures.
+	if (m_lens_night_brightness.steps > 0 && !(scope->WindowName() == "switchable_zoom_wnd"))
+	{
+		// cur_value is the configured brightness divided by 3.
+		DrawScopeDimmed(scope, clampr(m_lens_night_brightness.cur_value * 3.0f, 0.0f, 1.0f));
+	}
+	else
+	{
+		scope->Draw();
+	}
 }
 
 bool CWeapon::ScopeEffectQuery()
