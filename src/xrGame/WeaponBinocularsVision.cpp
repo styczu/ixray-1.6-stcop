@@ -84,6 +84,11 @@ void SBinocVisibleObj::Update()
 		mx.x			= std::max(mx.x,p.x);
 		mx.y			= std::max(mx.y,p.y);
 	}
+
+	// Scope picture-in-picture: the lens shows the scene magnified around the screen centre.
+	const float SecondVpScale = Device.SecondVpProjectScale();
+	mn.mul(SecondVpScale);
+	mx.mul(SecondVpScale);
 	static Frect screen_rect={-1.0f, -1.0f, 1.0f, 1.0f};
 
 	Frect				new_rect;

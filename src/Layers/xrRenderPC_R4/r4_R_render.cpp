@@ -59,7 +59,7 @@ void CRender::render_main	(bool deffered, bool zfill)
 			// Determine visibility for dynamic part of scene
 			set_Object							(0);
 			u32 uID_LTRACK						= 0xffffffff;
-			if (phase==CRender::PHASE_NORMAL)
+			if (phase==CRender::PHASE_NORMAL && !m_bSecondViewportPass)
 			{
 				// update light-vis for current entity / actor
 				if (CObject* O = g_pGameLevel->CurrentViewEntity())
@@ -212,7 +212,8 @@ void CRender::render_main	(bool deffered, bool zfill)
 									if (pKin)
 									{
 										pKin->CalculateBones(true);
-										pKin->CalculateWallmarks();
+										if (!m_bSecondViewportPass)
+											pKin->CalculateWallmarks();
 										//dbg_text_renderer(spatial->sphere.P);
 									}
 								}
@@ -270,7 +271,8 @@ void CRender::render_main	(bool deffered, bool zfill)
 										if(pKin)
 										{
 											pKin->CalculateBones(true);
-											pKin->CalculateWallmarks();
+											if (!m_bSecondViewportPass)
+												pKin->CalculateWallmarks();
 										}
 									}
 									if(spatial->sphere.R>1.f)
@@ -306,7 +308,7 @@ void CRender::render_main	(bool deffered, bool zfill)
 				}
 			}
 		}
-		if (g_pGameLevel && psDeviceFlags.test(rsDrawDynamic) && (phase==PHASE_NORMAL))	
+		if (g_pGameLevel && psDeviceFlags.test(rsDrawDynamic) && (phase==PHASE_NORMAL) && !m_bSecondViewportPass)	
 		{
 			PROF_EVENT("Render HUD");
 			g_hud->Render_Last();		// HUD
@@ -315,7 +317,7 @@ void CRender::render_main	(bool deffered, bool zfill)
 	else
 	{
 		set_Object(0);
-		if (g_pGameLevel && psDeviceFlags.test(rsDrawDynamic) && (phase == PHASE_NORMAL))
+		if (g_pGameLevel && psDeviceFlags.test(rsDrawDynamic) && (phase == PHASE_NORMAL) && !m_bSecondViewportPass)
 		{
 			PROF_EVENT("Render HUD");
 			g_hud->Render_Last();		// HUD
@@ -433,6 +435,8 @@ void CRender::Render()
 	GPU_EVENT(CRender_Render);
 	VERIFY(0 == mapDistort.size() + mapHUDDistort.size());
 
+	Device.hudViewportData.isRenderProcess = false;
+
 	bool _menu_pp = g_pGamePersistent ? g_pGamePersistent->OnRenderPPUI_query() : false;
 
 	if (_menu_pp)
@@ -459,6 +463,13 @@ void CRender::Render()
 	}
 
 	RImplementation.o.distortion = false;
+
+	// Scope picture-in-picture: the second viewport goes first, the main view shows it through the lens.
+	if (need_second_viewport())
+	{
+		render_second_viewport();
+		Device.hudViewportData.isRenderProcess = true;
+	}
 
 	if (o.offscreen_reflecitons && !o.dx11_use_legacy_light)
 	{
@@ -850,8 +861,9 @@ void CRender::render_forward()
 	g_pGamePersistent->Environment().RenderLast();
 	Target->phase_combine_volumetric();
 
-	const bool bHUD_UI = g_hud && g_hud->RenderActiveItemUIQuery();
-	if(bSpecial = mapHUDSorted.size() > 0; bSpecial || mapHUDEmissive.size() > 0 || bHUD_UI)
+	// The scope second viewport has no HUD.
+	const bool bHUD_UI = !m_bSecondViewportPass && g_hud && g_hud->RenderActiveItemUIQuery();
+	if(bSpecial = mapHUDSorted.size() > 0; !m_bSecondViewportPass && (bSpecial || mapHUDEmissive.size() > 0 || bHUD_UI))
 	{
 		if(bSpecial)
 		{
@@ -863,9 +875,25 @@ void CRender::render_forward()
 					break;
 				}
 			}
+			// Scope picture-in-picture: the lenses sample rt_Accumulator, fill it from the second viewport.
+			const bool SecondViewport = Device.hudViewportData.isRenderProcess;
 			if (Device.ScopePostprocessActive)
 			{
+				if (SecondViewport)
+				{
+					// scope_postprocess reads rt_Generic_0: put the second viewport there, park the main view in rt_SecondVP.
+					GRHI->CopySurface(Target->rt_Accumulator->pSurface, Target->rt_SecondVP->pSurface);
+					GRHI->CopySurface(Target->rt_SecondVP->pSurface, Target->rt_Generic_0->pSurface);
+					GRHI->CopySurface(Target->rt_Generic_0->pSurface, Target->rt_Accumulator->pSurface);
+				}
+
 				Target->phase_pp(&Device.ScopePostprocess);
+
+				if (SecondViewport)
+				{
+					GRHI->CopySurface(Target->rt_Generic_0->pSurface, Target->rt_SecondVP->pSurface);
+				}
+
 				if (RImplementation.o.dx11_disable_motion_vectors)
 				{
 					Target->u_setrt(Target->rt_Generic_0, nullptr, RDepth);
@@ -877,10 +905,262 @@ void CRender::render_forward()
 			}
 			else
 			{
-				GRHI->CopySurface(Target->rt_Accumulator->pSurface, Target->rt_Generic_0->pSurface);
+				GRHI->CopySurface(Target->rt_Accumulator->pSurface, (SecondViewport ? Target->rt_SecondVP : Target->rt_Generic_0)->pSurface);
 			}
 		}
 
 		r_dsgraph_render_sorted_hud();
 	}
+}
+
+extern ENGINE_API bool g_3d_scopes;
+extern ENGINE_API int g_3d_scopes_pip;
+
+bool CRender::need_second_viewport() const
+{
+	if (!g_3d_scopes || g_3d_scopes_pip <= 0 || Device.dwPrecacheFrame != 0)
+	{
+		return false;
+	}
+
+	// The game requests it only while the actor aims through a suitable 3D scope (CActor::UpdateScopeSecondViewport).
+	return Device.hudViewportData.isRenderActive && Device.IsSecondVpRequested();
+}
+
+// The scene seen through the scope: same camera position and direction, narrower FOV, no HUD.
+// Lighting and combine run as in the main view; temporal data (TAA, upscalers, motion-vector history,
+// occlusion queries, SSLR history) belongs to the main view and is left untouched.
+void CRender::render_second_viewport()
+{
+	GPU_EVENT(render_second_viewport);
+	PROF_EVENT("render_second_viewport");
+
+	extern float g_fSCREEN;
+	extern float r_dtex_range;
+	extern float r_ssaDISCARD;
+	extern float r_ssaDONTSORT;
+	extern float r_ssaLOD_A;
+	extern float r_ssaLOD_B;
+	extern float r_ssaHZBvsTEX;
+	extern float r_ssaGLOD_start, r_ssaGLOD_end;
+
+	// Main camera. CalculateTransforms() is not used: it would move the previous-frame matrices (TAA, velocity).
+	const float SavedFov = Device.fFOV;
+	const Fmatrix SavedProject = Device.mProject;
+	const Fmatrix SavedFullTransform = Device.mFullTransform;
+	const Fmatrix SavedInvFullTransform = Device.mInvFullTransform;
+	const Fmatrix SavedInv3x4FullTransform = Device.mInv3x4FullTransform;
+	const Fvector3 SavedJitter = ps_r_taa_jitter;
+	const Fvector3 SavedJitterFull = ps_r_taa_jitter_full;
+
+	const float Saved_g_fSCREEN = g_fSCREEN;
+	const float Saved_r_dtex_range = r_dtex_range;
+	const float Saved_r_ssaDISCARD = r_ssaDISCARD;
+	const float Saved_r_ssaDONTSORT = r_ssaDONTSORT;
+	const float Saved_r_ssaLOD_A = r_ssaLOD_A;
+	const float Saved_r_ssaLOD_B = r_ssaLOD_B;
+	const float Saved_r_ssaHZBvsTEX = r_ssaHZBvsTEX;
+	const float Saved_r_ssaGLOD_start = r_ssaGLOD_start;
+	const float Saved_r_ssaGLOD_end = r_ssaGLOD_end;
+
+	// Scope camera: the main projection magnified around the screen centre.
+	const float Scale = Device.SecondVpProjectScale();
+	Device.fFOV = Device.hudViewportData.secondVpFov;
+	Device.mProject._11 *= Scale;
+	Device.mProject._22 *= Scale;
+	Device.mFullTransform.mul(Device.mProject, Device.mView);
+	Device.mInvFullTransform.invert44(Device.mFullTransform);
+	Device.mInv3x4FullTransform.invert(Device.mFullTransform);
+	RCache.set_xform_view(Device.mView);
+	RCache.set_xform_project(Device.mProject);
+
+	// Level of detail and small-object culling for the magnified view (CRender::Calculate).
+	{
+		IRender_Target* T = getTarget();
+		const float fov_factor = _sqr(90.f / Device.fFOV);
+		g_fSCREEN = float(T->get_width() * T->get_height()) * fov_factor * (EPS_S + ps_r__LOD);
+		r_ssaDISCARD = _sqr(ps_r__ssaDISCARD) / g_fSCREEN;
+		r_ssaDONTSORT = _sqr(ps_r__ssaDONTSORT / 3) / g_fSCREEN;
+		r_ssaLOD_A = _sqr(ps_r2_ssaLOD_A / 3) / g_fSCREEN;
+		r_ssaLOD_B = _sqr(ps_r2_ssaLOD_B / 3) / g_fSCREEN;
+		r_ssaGLOD_start = _sqr(ps_r__GLOD_ssa_start / 3) / g_fSCREEN;
+		r_ssaGLOD_end = _sqr(ps_r__GLOD_ssa_end / 3) / g_fSCREEN;
+		r_ssaHZBvsTEX = _sqr(ps_r__ssaHZBvsTEX / 3) / g_fSCREEN;
+		r_dtex_range = ps_r2_df_parallax_range * g_fSCREEN / (1024.f * 768.f);
+	}
+
+	m_bSecondViewportPass = true;
+	Device.hudViewportData.isSecondVpPass = true;
+
+	// The upscalers' jitter belongs to the main view.
+	ps_r_taa_jitter.set(0, 0, -1);
+	ps_r_taa_jitter_full.set(ps_r_taa_jitter);
+
+	Target->u_setrt(Target->rt_Generic_0, Target->rt_Velocity, 0, 0);
+	rmNormal();
+
+	GRHI->ClearTarget(Target->rt_Generic_0->pRT);
+	GRHI->ClearTarget(Target->rt_Velocity->pRT);
+
+	GRHI->StateManager->SetCullMode(ERHI_CULLMODE::NONE);
+	RCache.set_Stencil(false);
+
+	g_pGamePersistent->Environment().RenderSky();
+
+	RCache.set_xform_world(Fidentity);
+
+	ViewBase.CreateFromMatrix(Device.mFullTransform, FRUSTUM_P_LRTB + FRUSTUM_P_FAR);
+	View = 0;
+
+	// HOM is built for the main view; a coarse occluder buffer would hide distant objects in the magnified view.
+	// The main view enables and rebuilds it afterwards.
+	HOM.Disable();
+
+	Target->phase_scene_prepare();
+
+	// G-buffer
+	Device.Statistic->RenderCALC.Begin();
+	r_pmask(true, false, true);
+	phase = PHASE_NORMAL;
+	render_main(true);
+	r_pmask(true, false);
+	Device.Statistic->RenderCALC.End();
+
+	rmNormal();
+
+	Target->u_setrt((u32)RCache.get_width(), (u32)RCache.get_height(), nullptr, nullptr, nullptr, RDepth);
+
+	{
+		GPU_EVENT(SVP_PART0);
+		Target->phase_scene_begin();
+		r_dsgraph_render_graph(0);
+		r_dsgraph_render_lods(true, true);
+
+		// Grass from the main view's visibility lists: CDetailManager::Render() would start the visibility task
+		// for the scope frustum and swap the lists of the main view.
+		if (Details && Details->dtFS && psDeviceFlags.is(rsDetails))
+		{
+			Details->hw_Render();
+		}
+
+		Target->phase_scene_end();
+	}
+
+	// Light volumes are not occlusion-tested here: from the same eye point the main view's visibility covers the
+	// scope frustum, and new queries would overwrite the main view's results.
+	LP_normal.clear();
+	LP_pending.clear();
+	LP_normal.v_point = Lights.package.v_point;
+	LP_normal.v_spot = Lights.package.v_spot;
+	LP_normal.v_shadowed = Lights.package.v_shadowed;
+	LP_normal.sort();
+
+	Target->copy_position();
+
+	static bool UseWinterPass = EngineExternal()[EEngineExternalRender::UseDynamicSnowMask];
+	if (UseWinterPass && g_pGameLevel->UseSnowmask)
+	{
+		GPU_EVENT(SVP_PhaseWinter);
+
+		Target->u_setrt((u32)RCache.get_width(), (u32)RCache.get_height(), nullptr, nullptr, nullptr, nullptr);
+
+		GRHI->SetUnorderedAccessViews(Target->rt_Color->pUAView, 0);
+		GRHI->SetUnorderedAccessViews(Target->rt_Normal->pUAView, 1);
+		GRHI->SetUnorderedAccessViews(Target->rt_Surface->pUAView, 2);
+
+		Target->PhaseWinter();
+
+		GRHI->SetUnorderedAccessViews(NULL, 0);
+		GRHI->SetUnorderedAccessViews(NULL, 1);
+		GRHI->SetUnorderedAccessViews(NULL, 2);
+	}
+
+	// Static wallmarks only, without ageing (CWallmarksEngine::Render checks isSecondVpPass).
+	if (Wallmarks)
+	{
+		GPU_EVENT(SVP_WALLMARKS);
+
+		Target->phase_wallmarks();
+		Wallmarks->Render();
+	}
+
+	if (ps_r2_ls_flags.test(R3FLAG_DYN_WET_SURF))
+	{
+		GPU_EVENT(SVP_RAIN);
+		render_rain();
+	}
+
+	rmNormal();
+
+	Fcolor sun_color = ((light*)Lights.sun_adapted._get())->color;
+	bool bSUN = !o.sunstatic && u_diffuse2s(sun_color) > EPS;
+
+	if (bSUN)
+	{
+		GPU_EVENT(SVP_SUN);
+
+		render_sun_cascades();
+		Target->increment_light_marker();
+	}
+
+	phase = PHASE_NORMAL;
+
+	{
+		GPU_EVENT(SVP_SELF_ILLUM);
+		Target->phase_accumulator();
+
+		RCache.set_xform_project(Device.mProject);
+		RCache.set_xform_view(Device.mView);
+
+		RCache.set_Stencil(true, D3DCMP_ALWAYS, 0x01, 0xff, 0xff, D3DSTENCILOP_KEEP, D3DSTENCILOP_REPLACE, D3DSTENCILOP_KEEP);
+		GRHI->StateManager->SetCullMode(ERHI_CULLMODE::BACK);
+		RCache.set_ColorWriteEnable();
+		r_dsgraph_render_emissive();
+	}
+
+	{
+		GPU_EVENT(SVP_LIGHTS);
+		Target->phase_accumulator();
+		render_lights(LP_normal);
+	}
+
+	phase = PHASE_NORMAL;
+
+	// Ambient occlusion, reflections, sky, combine and forward geometry; ends with the copy into rt_SecondVP.
+	{
+		GPU_EVENT(SVP_COMBINE);
+		Target->phase_combine();
+	}
+
+	// The main view collects its own lights; the second viewport stamped them separately (CLight_DB::add_light).
+	Lights.package.clear();
+	LP_normal.clear();
+	LP_pending.clear();
+
+	VERIFY(0 == mapDistort.size() + mapHUDDistort.size());
+
+	m_bSecondViewportPass = false;
+	Device.hudViewportData.isSecondVpPass = false;
+
+	Device.fFOV = SavedFov;
+	Device.mProject = SavedProject;
+	Device.mFullTransform = SavedFullTransform;
+	Device.mInvFullTransform = SavedInvFullTransform;
+	Device.mInv3x4FullTransform = SavedInv3x4FullTransform;
+	RCache.set_xform_view(Device.mView);
+	RCache.set_xform_project(Device.mProject);
+	RCache.set_xform_world(Fidentity);
+
+	ps_r_taa_jitter = SavedJitter;
+	ps_r_taa_jitter_full = SavedJitterFull;
+
+	g_fSCREEN = Saved_g_fSCREEN;
+	r_dtex_range = Saved_r_dtex_range;
+	r_ssaDISCARD = Saved_r_ssaDISCARD;
+	r_ssaDONTSORT = Saved_r_ssaDONTSORT;
+	r_ssaLOD_A = Saved_r_ssaLOD_A;
+	r_ssaLOD_B = Saved_r_ssaLOD_B;
+	r_ssaHZBvsTEX = Saved_r_ssaHZBvsTEX;
+	r_ssaGLOD_start = Saved_r_ssaGLOD_start;
+	r_ssaGLOD_end = Saved_r_ssaGLOD_end;
 }
