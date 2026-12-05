@@ -34,6 +34,8 @@
 #define		r2_RT_backbuffer_lut "$user$backbufferlut"
 #define		r2_RT_generic0_prev "$user$generic0_prev"
 #define		r2_RT_second_vp		"$user$viewport2"		// scope picture-in-picture image (HDR, like generic0)
+#define		r2_RT_scope_lens_occlusion		"$user$scope_lens_occlusion"		// scope lenses: 1 where the HUD hides them (read by the lens shaders)
+#define		r2_RT_scope_lens_occlusion_draw	"$user$scope_lens_occlusion_draw"	// scope lenses: the same, drawn here (no shader reads it)
 
 #define		r2_RT_env			"$user$env"
 #define		r2_RT_env_depth		"$user$env_depth"

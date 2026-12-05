@@ -7,9 +7,31 @@
 
 ENGINE_API extern bool turn_nvg; //Переместить в более подходящее место
 
+// Scope picture-in-picture: where the HUD drawn so far (weapon, scope housing) hides the lenses deferred by the HUD
+// pass, at render resolution with its depth buffer. phase_scope_lenses has no depth buffer at display resolution and
+// leaves these pixels to the upscaled image. Copied into the target the lens shaders read: they bind it in this pass
+// too, and a texture bound while it is the render target reads as empty and stays unbound in the state caches.
+void CRenderTarget::phase_scope_lens_occlusion()
+{
+	GPU_EVENT(scope_lens_occlusion);
+	PROF_EVENT("phase_scope_lens_occlusion");
+
+	GRHI->ClearTarget(rt_ScopeLensOcclusionDraw->pRT, ERTColor::Transparent);
+	u_setrt(rt_ScopeLensOcclusionDraw, nullptr, nullptr, RDepth);
+	RCache.set_ColorWriteEnable();
+
+	// Same TAA jitter as the depth it is tested against; phase_scope_lenses compensates it.
+	Device.hudViewportData.isSecondVpLensOcclusionPass = true;
+	RImplementation.r_dsgraph_render_scope_lens_occlusion();
+	Device.hudViewportData.isSecondVpLensOcclusionPass = false;
+
+	GRHI->CopySurface(rt_ScopeLensOcclusion->pSurface, rt_ScopeLensOcclusionDraw->pSurface);
+}
+
 // Scope picture-in-picture: the lenses skipped by the HUD pass of render_forward, drawn over the upscaled (or TAA)
 // image at display resolution, before bloom and tonemapping. The lens shaders sample the second viewport through
-// $user$accum. No depth buffer at this resolution: the lenses are not occluded by the HUD drawn in front of them.
+// $user$accum. No depth buffer at this resolution: the HUD in front of the lenses hides them through
+// rt_ScopeLensOcclusion (phase_scope_lens_occlusion).
 void CRenderTarget::phase_scope_lenses()
 {
 	if (RImplementation.lstDeferredScopeLenses.empty())
@@ -33,9 +55,13 @@ void CRenderTarget::phase_scope_lenses()
 	ps_r_taa_jitter.x = 0.0f;
 	ps_r_taa_jitter.y = 0.0f;
 
+	// The occlusion target was drawn with SavedJitter (clip space), i.e. shifted by half of it in texture coordinates
+	// (y down): sampled with this shift, its edges stay on the unjittered upscaled HUD.
+	Device.hudViewportData.secondVpLensOcclusionOffset.set(SavedJitter.x * 0.5f, -SavedJitter.y * 0.5f);
 	Device.hudViewportData.secondVpLensPixelScale = RImplementation.SecondViewportPixelScale() * RCache.get_width() / RCache.get_target_width();
 	RImplementation.r_dsgraph_render_deferred_scope_lenses();
 	Device.hudViewportData.secondVpLensPixelScale = 0.0f;
+	Device.hudViewportData.secondVpLensOcclusionOffset.set(0.0f, 0.0f);
 
 	ps_r_taa_jitter = SavedJitter;
 	RImplementation.rmNormal();
