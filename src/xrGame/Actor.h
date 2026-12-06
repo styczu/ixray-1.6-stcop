@@ -306,6 +306,7 @@ public:
 			float		GetArtefactInventoryWeightModifier() const;
 			float		GetArtefactJumpHeightModifier() const;
 			float		GetArtefactMovementSpeedModifier() const;
+			float		GetArtefactIntoxicationDecayModifier() const;
 	virtual void		MoveArtefactBelt		(const CArtefact* artefact, bool on_belt);
 	const xr_vector<const CArtefact*>& ArtefactsOnBelt() {return m_ArtefactsOnBelt;}
 

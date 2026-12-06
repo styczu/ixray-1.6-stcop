@@ -47,6 +47,7 @@ CArtefact::CArtefact()
 	m_fInventoryWeightModifier	= 1.0f;
 	m_fJumpHeightModifier		= 0.0f;
 	m_fMovementSpeedModifier	= 0.0f;
+	m_fIntoxicationDecayModifier	= 0.0f;
 	has_detector_visibling		= false;
 	m_ParticlesBoneID			= BI_NONE;
 	m_LightBoneID				= BI_NONE;
@@ -110,6 +111,7 @@ void CArtefact::Load(const char* section)
 	m_fInventoryWeightModifier = READ_IF_EXISTS(pSettings, r_float, section, "inventory_weight_modifier", 1.0f);
 	m_fJumpHeightModifier = READ_IF_EXISTS(pSettings, r_float, section, "jump_height_modifier", 0.0f);
 	m_fMovementSpeedModifier = READ_IF_EXISTS(pSettings, r_float, section, "movement_speed_modifier", 0.0f);
+	m_fIntoxicationDecayModifier = READ_IF_EXISTS(pSettings, r_float, section, "intoxication_decay_modifier", 0.0f);
 	m_fSleepinessRestoreSpeed = READ_IF_EXISTS(pSettings, r_float, section, "sleepiness_restore_speed", 0.0f);
 		
 	if (pSettings->section_exist(pSettings->r_string(section,"hit_absorbation_sect")))
