@@ -35,6 +35,8 @@ CUIArtefactParams::CUIArtefactParams(const CParamType& type)
 	m_sleepiness_restore_speed = nullptr;
 	m_equipment_durability_modifier = nullptr;
 	m_inventory_weight_modifier = nullptr;
+	m_weapon_durability_modifier = nullptr;
+	m_intoxication_decay_modifier = nullptr;
 
 	object_type = type;
 	m_Prop_line = nullptr;
@@ -74,6 +76,8 @@ CUIArtefactParams::~CUIArtefactParams()
 	DeleteUiChild(m_sleepiness_restore_speed);
 	DeleteUiChild(m_equipment_durability_modifier);
 	DeleteUiChild(m_inventory_weight_modifier);
+	DeleteUiChild(m_weapon_durability_modifier);
+	DeleteUiChild(m_intoxication_decay_modifier);
 	DeleteUiChild(m_Prop_line);
 }
 
@@ -181,6 +185,10 @@ void CUIArtefactParams::InitFromXml( CUIXml& xml )
 	m_sleepiness_restore_speed = CreateItem(xml, "sleepiness_restore_speed", 10000.0f, false, nullptr, "sleepiness_restore_speed");
 	m_equipment_durability_modifier = CreateItem(xml, "equipment_durability_modifier", 100.0f, false, "%", "equipment_durability_modifier");
 	m_inventory_weight_modifier = CreateItem(xml, "inventory_weight_modifier", 100.0f, false, "%", "inventory_weight_modifier");
+	// Klucze artefaktow z artefact-weapon-durability i artefact-intoxication-decay; wiersz powstaje
+	// tylko, gdy XML dymka ma wezel (bez niego dymek jak dotad).
+	m_weapon_durability_modifier = CreateItem(xml, "weapon_durability_modifier", 100.0f, false, "%", "weapon_durability_modifier");
+	m_intoxication_decay_modifier = CreateItem(xml, "intoxication_decay_modifier", 100.0f, false, "%", "intoxication_decay_modifier");
 
 	xml.SetLocalRoot( stored_root );
 }
@@ -369,7 +377,10 @@ void CUIArtefactParams::SetInfo(CInventoryItem& pInvItem)
 			val = READ_IF_EXISTS(pSettings, r_float, af_section, "jump_height_modifier", 0.0f);
 			if (!fis_zero(val))
 			{
-				setValue(m_jump_height_modifier, val * pInvItem.GetCondition());
+				// Modyfikator mnozy predkosc wybicia (Actor_Movement.cpp), a wysokosc skoku rosnie
+				// z jej kwadratem: wiersz pokazuje zmiane wysokosci jednej sztuki w jej stanie.
+				const float speed = std::max(0.0f, 1.0f + val * pInvItem.GetCondition());
+				setValue(m_jump_height_modifier, speed * speed - 1.0f);
 			}
 		}
 
@@ -416,6 +427,26 @@ void CUIArtefactParams::SetInfo(CInventoryItem& pInvItem)
 			if (!fsimilar(val, 1.0f))
 			{
 				setValue(m_inventory_weight_modifier, (1.0f - val) * pInvItem.GetCondition());
+			}
+		}
+
+		// Wolniejsze zuzycie broni: dodatnie = mniej zuzycia (1 - mnoznik) x stan.
+		if (m_weapon_durability_modifier)
+		{
+			val = READ_IF_EXISTS(pSettings, r_float, af_section, "weapon_durability_modifier", 1.0f);
+			if (!fsimilar(val, 1.0f))
+			{
+				setValue(m_weapon_durability_modifier, (1.0f - val) * pInvItem.GetCondition());
+			}
+		}
+
+		// Szybszy spadek zatrucia lekami: udzial x stan.
+		if (m_intoxication_decay_modifier)
+		{
+			val = READ_IF_EXISTS(pSettings, r_float, af_section, "intoxication_decay_modifier", 0.0f);
+			if (!fis_zero(val))
+			{
+				setValue(m_intoxication_decay_modifier, val * pInvItem.GetCondition());
 			}
 		}
 	}
