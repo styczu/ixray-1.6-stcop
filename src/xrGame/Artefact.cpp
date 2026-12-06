@@ -43,6 +43,7 @@ CArtefact::CArtefact()
 	m_additional_weight			= 0.0f;
 	m_fSleepinessRestoreSpeed	= 0.0f;
 	m_fEquipmentDurabilityModifier = 1.0f;
+	m_fWeaponDurabilityModifier	= 1.0f;
 	m_fInventoryWeightModifier	= 1.0f;
 	m_fJumpHeightModifier		= 0.0f;
 	m_fMovementSpeedModifier	= 0.0f;
@@ -105,6 +106,7 @@ void CArtefact::Load(const char* section)
 	IRestoresOwner::Load(section);
 
 	m_fEquipmentDurabilityModifier = READ_IF_EXISTS(pSettings, r_float, section, "equipment_durability_modifier", 1.0f);
+	m_fWeaponDurabilityModifier = READ_IF_EXISTS(pSettings, r_float, section, "weapon_durability_modifier", 1.0f);
 	m_fInventoryWeightModifier = READ_IF_EXISTS(pSettings, r_float, section, "inventory_weight_modifier", 1.0f);
 	m_fJumpHeightModifier = READ_IF_EXISTS(pSettings, r_float, section, "jump_height_modifier", 0.0f);
 	m_fMovementSpeedModifier = READ_IF_EXISTS(pSettings, r_float, section, "movement_speed_modifier", 0.0f);

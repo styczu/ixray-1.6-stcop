@@ -48,6 +48,7 @@ public:
 	float	GetPowerPower() { return m_fPowerRestoreSpeed; }
 	float	GetBleedingPower() { return m_fBleedingRestoreSpeed; }
 	float	GetEquipmentDurabilityModifier() const { return m_fEquipmentDurabilityModifier; }
+	float	GetWeaponDurabilityModifier() const { return m_fWeaponDurabilityModifier; }
 	float	GetInventoryWeightModifier() const { return m_fInventoryWeightModifier; }
 	float	GetJumpHeightModifier() const { return m_fJumpHeightModifier; }
 	float	GetMovementSpeedModifier() const { return m_fMovementSpeedModifier; }
@@ -109,6 +110,8 @@ public:
 	bool							m_bCanSpawnZone;
 	
 	float							m_fEquipmentDurabilityModifier;
+	// Mnoznik zuzycia broni aktora przy strzale (1 = bez zmian, 0.8 = o 20% wolniej).
+	float							m_fWeaponDurabilityModifier;
 	float							m_fInventoryWeightModifier;
 	float							m_fJumpHeightModifier;
 	float							m_fMovementSpeedModifier;
