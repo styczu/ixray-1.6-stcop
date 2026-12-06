@@ -45,6 +45,8 @@ protected:
 	UIArtefactParamItem*	m_sleepiness_restore_speed;
 	UIArtefactParamItem*	m_equipment_durability_modifier;
 	UIArtefactParamItem*	m_inventory_weight_modifier;
+	UIArtefactParamItem*	m_weapon_durability_modifier;
+	UIArtefactParamItem*	m_intoxication_decay_modifier;
 
 	CUIStatic*				m_Prop_line;
 
