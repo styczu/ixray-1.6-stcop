@@ -243,10 +243,12 @@ void CTelekineticPoltergeist::tele_find_objects(xr_vector<CObject*>& objects, co
 			continue;
 		}
 
+		const CInventoryItem* Item = pObject->cast_inventory_item();
 		CPhysicsShellHolder* obj = pObject->cast_physics_shell_holder();
 		CMonsterEnemyManager& enemy = this->poltergeist->EnemyMan;
 
 		if (!obj ||
+			(Item && Item->IsQuestItem()) ||
 			!obj->PPhysicsShell() ||
 			!obj->PPhysicsShell()->isActive() ||
 			obj->cast_creature() ||
