@@ -17,6 +17,15 @@
 #include "ParticlesObject.h"
 #include "Weapons/Components/WeaponAmmoBones.h"
 
+// artefact-weapon-durability: artefakty na pasie aktora zmieniaja zuzycie broni przy strzale
+// ([artefakt] weapon_durability_modifier, CActor::GetArtefactWeaponDurabilityModifier).
+// NPC i bron bez wlasciciela: bez zmian.
+static float BeltWeaponWearFactor(CObject* owner)
+{
+	CActor* actor = owner != nullptr ? owner->cast_actor() : nullptr;
+	return actor != nullptr ? actor->GetArtefactWeaponDurabilityModifier() : 1.0f;
+}
+
 #define FLAME_TIME 0.05f
 
 
@@ -81,7 +90,7 @@ void CWeapon::FireTrace		(const Fvector& P, const Fvector& D)
 
 	if (!psActorFlags.test(AF_INFINITE_DURABILITY))
 	{
-		ChangeCondition(-GetWeaponDeterioration() * l_cartridge.param_s.impair);
+		ChangeCondition(-GetWeaponDeterioration() * l_cartridge.param_s.impair * BeltWeaponWearFactor(H_Parent()));
 	}
 
 	float fire_disp = 0.f;
@@ -186,7 +195,7 @@ void CWeapon::FireTraceChamber(const Fvector& P, const Fvector& D)
 
 	if (!psActorFlags.test(AF_INFINITE_DURABILITY))
 	{
-		ChangeCondition(-GetWeaponDeterioration() * l_cartridge.param_s.impair);
+		ChangeCondition(-GetWeaponDeterioration() * l_cartridge.param_s.impair * BeltWeaponWearFactor(H_Parent()));
 	}
 
 	float fire_disp = 0.f;
