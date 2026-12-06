@@ -632,7 +632,14 @@ void CActorCondition::UpdateIntoxication()
 		return;
 	}
 
-	Intoxication.Current += Intoxication.Variability * m_fDeltaTime;
+	// artefact-intoxication-decay: artefakty na pasie przyspieszaja samoistny spadek zatrucia
+	// (ujemne intoxication_v) o sume udzialow x stan; nie dotyczy wzrostu ani dawek lekow.
+	float variability = Intoxication.Variability;
+	if (variability < 0.0f)
+	{
+		variability *= std::max(0.0f, 1.0f + m_object->GetArtefactIntoxicationDecayModifier());
+	}
+	Intoxication.Current += variability * m_fDeltaTime;
 	clamp(Intoxication.Current, 0.0f, 1.0f);
 
 	const float I = Intoxication.Current;

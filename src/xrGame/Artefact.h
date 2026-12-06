@@ -52,6 +52,7 @@ public:
 	float	GetInventoryWeightModifier() const { return m_fInventoryWeightModifier; }
 	float	GetJumpHeightModifier() const { return m_fJumpHeightModifier; }
 	float	GetMovementSpeedModifier() const { return m_fMovementSpeedModifier; }
+	float	GetIntoxicationDecayModifier() const { return m_fIntoxicationDecayModifier; }
 
 	void	SetHealthPower(float value) { m_fHealthRestoreSpeed = value; }
 	void	SetRadiationPower(float value) { m_fRadiationRestoreSpeed = value; }
@@ -115,6 +116,8 @@ public:
 	float							m_fInventoryWeightModifier;
 	float							m_fJumpHeightModifier;
 	float							m_fMovementSpeedModifier;
+	// Przyspieszenie samoistnego spadku zatrucia lekami (0 = bez zmian, 0.3 = o 30% szybciej).
+	float							m_fIntoxicationDecayModifier;
 	float							m_fSleepinessRestoreSpeed;
 	
 	CHitImmunity 					m_ArtefactHitImmunities;
