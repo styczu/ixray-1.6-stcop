@@ -3818,6 +3818,24 @@ float CActor::GetArtefactEquipmentDurabilityModifier() const
 	return modifier;
 }
 
+// Zuzycie broni aktora przy strzale (artefact-weapon-durability): jak pancerz, sztuki sumuja
+// odchylenie od 1 przemnozone przez stan; 0.8 + 0.8 daje 0.6, wynik obciety do [0, 10].
+float CActor::GetArtefactWeaponDurabilityModifier() const
+{
+	float modifier = 1.0f;
+
+	for (const PIItem item : inventory().m_belt)
+	{
+		if (CArtefact* artefact = item->cast_artefact())
+		{
+			modifier += ((artefact->GetWeaponDurabilityModifier() - 1.0f) * artefact->GetCondition());
+		}
+	}
+
+	clamp(modifier, 0.0f, 10.0f);
+	return modifier;
+}
+
 float CActor::GetArtefactInventoryWeightModifier() const
 {
 	float modifier = 1.0f;
