@@ -3867,6 +3867,23 @@ float CActor::GetArtefactJumpHeightModifier() const
 	return modifier;
 }
 
+// Detoks (artefact-intoxication-decay): suma udzialow x stan po pasie; spadek zatrucia lekami
+// jest mnozony przez 1 + suma (CActorCondition::UpdateIntoxication).
+float CActor::GetArtefactIntoxicationDecayModifier() const
+{
+	float modifier = 0.0f;
+
+	for (const PIItem item : inventory().m_belt)
+	{
+		if (CArtefact* artefact = item->cast_artefact())
+		{
+			modifier += (artefact->GetIntoxicationDecayModifier() * artefact->GetCondition());
+		}
+	}
+
+	return modifier;
+}
+
 float CActor::GetArtefactMovementSpeedModifier() const
 {
 	float modifier = 0.0f;
