@@ -432,6 +432,22 @@ void CRender::RenderUI(Fcolor* color)
 
 void CRender::Render()
 {
+	// mapHUDScopeMask takes scope lens visuals from every pass with priority 0 enabled (r_dsgraph_insert_dynamic
+	// checks neither the HUD flag nor the phase, nor UI icons), but only r_dsgraph_render_scope in the main
+	// pass empties it. Entries added after it (shadow maps, UI) stayed until the next frame and could outlive
+	// their visual: after a level load or quickload the first frame drew a destroyed model.
+	if (mapHUDScopeMask.size() > 0)
+	{
+		static const void* ReportedLevel = nullptr;
+		if (ReportedLevel != g_pGameLevel)
+		{
+			ReportedLevel = g_pGameLevel;
+			Msg("* [hud-scope-mask-frame-clear] dropped %u scope mask item(s) left from the previous frame", mapHUDScopeMask.size());
+		}
+
+		mapHUDScopeMask.clear();
+	}
+
 	GPU_EVENT(CRender_Render);
 	VERIFY(0 == mapDistort.size() + mapHUDDistort.size());
 
