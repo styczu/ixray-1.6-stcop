@@ -390,7 +390,8 @@ bool CWeapon::install_upgrade_addon(const char* section, bool test)
 bool CWeapon::InstallScopeEffectsUpgrade(const char* Section, bool IsTest)
 {
 	const bool HasDetector = process_if_exists_set(Section, "scope_alive_detector", m_zoom_params.m_sUseBinocularVision, IsTest);
-	const bool HasNightVision = process_if_exists_set(Section, "scope_nightvision", m_zoom_params.m_sUseZoomPostprocess, IsTest);
+	shared_str UpgradeVisionMode;
+	const bool HasNightVision = process_if_exists_set(Section, "scope_nightvision", UpgradeVisionMode, IsTest);
 	const bool HasDynamicZoom = process_if_exists_set(Section, "scope_dynamic_zoom", m_zoom_params.m_bUseDynamicZoom, IsTest);
 	const bool HasAberration = process_if_exists_set(Section, "scope_abberation", ScopeAberration, IsTest);
 	if (!IsTest)
@@ -401,7 +402,7 @@ bool CWeapon::InstallScopeEffectsUpgrade(const char* Section, bool IsTest)
 		}
 		if (HasNightVision)
 		{
-			RefreshScopeNightVision();
+			RebuildScopeVisionModes(CurrentScopeEffectSection(), UpgradeVisionMode.c_str(), true);
 		}
 	}
 	return HasDetector || HasNightVision || HasDynamicZoom || HasAberration;

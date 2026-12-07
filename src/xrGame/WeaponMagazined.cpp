@@ -3239,7 +3239,6 @@ void CWeaponMagazined::InitAddons()
 		m_scope_recoil.m_fScopeAttachedRecoilReduction = READ_IF_EXISTS(pSettings, r_float, get_scope_section, "scope_attached_recoil_reduction", 1.0f);
 
 		m_zoom_params.m_sUseBinocularVision = READ_IF_EXISTS(pSettings, r_string, get_scope_section, "scope_alive_detector", 0);
-		m_zoom_params.m_sUseZoomPostprocess = READ_IF_EXISTS(pSettings, r_string, get_scope_section, "scope_nightvision", 0);
 
 		if (m_zoom_params.m_sUseBinocularVision.size() <= 0)
 		{
@@ -3253,18 +3252,7 @@ void CWeaponMagazined::InitAddons()
 			}
 		}
 
-		if (m_zoom_params.m_sUseZoomPostprocess.size() <= 0)
-		{
-			DestroyComponent<TWeaponNightVision>();
-		}
-		else
-		{
-			if (TWeaponNightVision* NightVision = GetOrCreateComponent<TWeaponNightVision>())
-			{
-				NightVision->SwitchNightVision(false);
-				NightVision->Load(m_zoom_params.m_sUseZoomPostprocess);
-			}
-		}
+		RebuildScopeVisionModes(get_scope_section.c_str(), nullptr, false);
 
 		m_lens_zoom_params.factor_min = READ_IF_EXISTS(pSettings, r_float, get_scope_section, "min_lens_factor", 1.0f);
 		m_lens_zoom_params.factor_max = READ_IF_EXISTS(pSettings, r_float, get_scope_section, "max_lens_factor", 1.0f);
