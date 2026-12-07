@@ -1821,7 +1821,7 @@ bool CWeapon::Action(u16 cmd, u32 flags)
 		}break;
 		case kWPN_ZOOM_ALTER:
 		{
-			if (flags & CMD_START && m_AlterZoomAllowed && !IsPending() && (GetState() == eIdle || GetState() == eFire) && !IsGrenadeMode())
+			if (flags & CMD_START && m_AlterZoomAllowed && IsZoomed() && !IsPending() && (GetState() == eIdle || GetState() == eFire) && !IsGrenadeMode())
 			{
 				m_zoom_params.m_bIsAltZoomModeNow = !m_zoom_params.m_bIsAltZoomModeNow;
 				return true;
