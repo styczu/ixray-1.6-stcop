@@ -1676,15 +1676,17 @@ bool CActor::IsWeaponZoomFovActive(CWeapon* pWeapon) const
 
 float CActor::WeaponZoomFov(CWeapon* pWeapon) const
 {
+	// Alternative aim (e.g. canted red dot) uses the unmagnified ironsight zoom factor rather than the main scope's magnification.
+	const float ZoomFactor = pWeapon->IsAltZoomed() ? pWeapon->GetIronSightZoomFactor() : pWeapon->GetZoomFactor();
 	static const bool isAltFovCalc = EngineExternal()[EEngineExternalGame::EnableAlternateZoomFovCalc];
 	if (isAltFovCalc)
 	{
 		float fov = (g_fov / 2.f) * PI / 180.f;
-		return (2.f * atan(tan(fov) / pWeapon->GetZoomFactor()) * 180.f / PI);
+		return (2.f * atan(tan(fov) / ZoomFactor) * 180.f / PI);
 	}
 	else
 	{
-		return pWeapon->GetZoomFactor() * (0.75f) + m_SprintFovFactor * fSprintFactor;
+		return ZoomFactor * (0.75f) + m_SprintFovFactor * fSprintFactor;
 	}
 }
 
