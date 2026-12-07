@@ -2380,7 +2380,10 @@ void CActor::UpdateCL()
 			psHUD_Flags.set( HUD_CROSSHAIR_RT2, B );
 			psHUD_Flags.set( HUD_DRAW_RT,		pWeapon->show_indicators() );
 			Device.hudViewportData.renderZoomFactor = pWeapon->GetZoomFactor();
-			Device.hudViewportData.renderZoomRotateFactor = pWeapon->GetAimFactor();
+			// The lens shaders and the lens mask (scope_lense_mask) read this as the aim factor of the scope. In the alternative
+			// aim (wpn_zoom_alter) the scope is not used, so its lens goes dark at once, like a scope that is not aimed through.
+			// Switching the alternative aim off fades the lens back in with the alternative aim factor.
+			Device.hudViewportData.renderZoomRotateFactor = pWeapon->IsAltZoomed() ? 0.0f : pWeapon->GetAimFactor() * (1.0f - pWeapon->GetAltAimFactor());
 			Device.hudViewportData.isRenderActive = !pWeapon->IsGrenadeMode() && pWeapon->IsScopeAttached() && (pWeapon->GetAimFactor() > 0.0f) && (pWeapon->GetZoomFactor() > 0.0f);
 			Device.hudViewportData.ActorWeaponCondition = pWeapon->GetCondition();
 			Device.hudViewportData.renderScopeBrightnessValue = pWeapon->m_lens_night_brightness.cur_value;
