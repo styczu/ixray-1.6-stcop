@@ -1738,13 +1738,18 @@ bool CActor::IsUnzoomedSight(CWeapon* pWeapon) const
 
 float CActor::ScopeSecondViewportSensFactor(CWeapon* pWeapon) const
 {
-	// rel1.4 scales the look speed by the zoomed camera FOV; keep that when only the lens zooms.
+	// rel1.4 scales the look speed by the zoomed camera FOV; keep that smoothly when only the lens zooms.
 	if (!IsWeaponZoomFovActive(pWeapon) || !UseScopeSecondViewport(pWeapon) || g_fov <= EPS)
 	{
 		return 1.0f;
 	}
 
-	return WeaponZoomFov(pWeapon) / g_fov;
+	const auto& Data = Device.hudViewportData;
+	const float TargetFov = Data.isSecondVpActive && Data.secondVpFov > 0.0f
+		? Data.secondVpFov
+		: (pWeapon->IsLensedScopeInstalled() ? pWeapon->GetLensFOV() : WeaponZoomFov(pWeapon));
+	const float ZoomScale = clampr(TargetFov / g_fov, 0.01f, 1.0f);
+	return _lerp(1.0f, ZoomScale, clampr(pWeapon->GetAimFactor(), 0.0f, 1.0f));
 }
 
 void CActor::UpdateScopeSecondViewport(CWeapon* pWeapon)

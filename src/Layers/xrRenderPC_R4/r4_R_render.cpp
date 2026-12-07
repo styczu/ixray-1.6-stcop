@@ -794,6 +794,12 @@ void CRender::Render()
 	VERIFY(0 == mapDistort.size() + mapHUDDistort.size());
 }
 
+extern ENGINE_API bool g_3d_scopes;
+extern ENGINE_API int g_3d_scopes_pip;
+extern ENGINE_API bool g_3d_scopes_pip_sslr;
+extern ENGINE_API bool g_3d_scopes_pip_puddles;
+extern ENGINE_API bool g_3d_scopes_pip_details;
+
 void CRender::render_forward()
 {
 	VERIFY(0 == mapDistort.size() + mapHUDDistort.size());
@@ -809,7 +815,7 @@ void CRender::render_forward()
 	bool bSpecial = mapNormalPasses[1][0].size() || mapMatrixPasses[1][0].size();
 	bSpecial |= mapNormalPasses[1][1].size() || mapMatrixPasses[1][1].size();
 
-	if (ps_r2_ls_flags_ext.test(R4FLAG_PUDDLES))
+	if (ps_r2_ls_flags_ext.test(R4FLAG_PUDDLES) && (!m_bSecondViewportPass || g_3d_scopes_pip_puddles))
 	{
 		GPU_EVENT(Forward_rendering_puddles);
 		bSpecial |= Target->phase_puddles();
@@ -846,7 +852,7 @@ void CRender::render_forward()
 
 	RImplementation.o.distortion = false;
 
-	if(RImplementation.o.dx11_disable_motion_vectors)
+	if(RImplementation.o.dx11_disable_motion_vectors || m_bSecondViewportPass)
 	{
 		Target->u_setrt(Target->rt_Generic_0, nullptr, RDepth);
 	}
@@ -934,9 +940,6 @@ void CRender::render_forward()
 	}
 }
 
-extern ENGINE_API bool g_3d_scopes;
-extern ENGINE_API int g_3d_scopes_pip;
-
 bool CRender::need_second_viewport() const
 {
 	if (!g_3d_scopes || g_3d_scopes_pip <= 0 || Device.dwPrecacheFrame != 0)
@@ -1018,7 +1021,7 @@ void CRender::render_second_viewport()
 		Fmatrix InvView;
 		InvView.invert(Device.mView);
 		Device.hudViewportData.secondVpSslrReproject.mul(m_SecondViewportPrevFullTransform, InvView);
-		Device.hudViewportData.secondVpSslrMode = m_SecondViewportPrevFrame + 1 == Device.dwFrame ? 1.0f : -1.0f;
+		Device.hudViewportData.secondVpSslrMode = (g_3d_scopes_pip_sslr && m_SecondViewportPrevFrame + 1 == Device.dwFrame) ? 1.0f : -1.0f;
 		m_SecondViewportPrevFullTransform = Device.mFullTransform;
 		m_SecondViewportPrevFrame = Device.dwFrame;
 	}
@@ -1045,11 +1048,10 @@ void CRender::render_second_viewport()
 	ps_r_taa_jitter.set(0, 0, -1);
 	ps_r_taa_jitter_full.set(ps_r_taa_jitter);
 
-	Target->u_setrt(Target->rt_Generic_0, Target->rt_Velocity, 0, 0);
+	Target->u_setrt(Target->rt_Generic_0, 0, 0, 0);
 	rmNormal();
 
 	GRHI->ClearTarget(Target->rt_Generic_0->pRT);
-	GRHI->ClearTarget(Target->rt_Velocity->pRT);
 
 	GRHI->StateManager->SetCullMode(ERHI_CULLMODE::NONE);
 	RCache.set_Stencil(false);
@@ -1087,7 +1089,7 @@ void CRender::render_second_viewport()
 
 		// Grass from the main view's visibility lists: CDetailManager::Render() would start the visibility task
 		// for the scope frustum and swap the lists of the main view.
-		if (Details && Details->dtFS && psDeviceFlags.is(rsDetails))
+		if (g_3d_scopes_pip_details && Details && Details->dtFS && psDeviceFlags.is(rsDetails))
 		{
 			Details->hw_Render();
 		}
