@@ -662,6 +662,12 @@ ENGINE_API bool g_3d_scopes = false;
 // Scope picture-in-picture (R4): 0 = off, 1 = scopes with need_lens_frame, 2 = also other 3D scopes with
 // scope_texture. The zoom of sights without magnification is g_sights_zoom (xrGame), independent of this.
 ENGINE_API int g_3d_scopes_pip = 1;
+// Scope picture-in-picture quality and effects (R4): AA (0 = off, 1 = FXAA, 2 = SMAA), AO, SSLR, puddles, details.
+ENGINE_API int g_3d_scopes_pip_aa = 2;
+ENGINE_API bool g_3d_scopes_pip_ao = true;
+ENGINE_API bool g_3d_scopes_pip_sslr = true;
+ENGINE_API bool g_3d_scopes_pip_puddles = true;
+ENGINE_API bool g_3d_scopes_pip_details = true;
 ENGINE_API bool turn_nvg = false;
 ENGINE_API bool ui_3d_cursor = false;
 ENGINE_API Fcolor nvg_color;
