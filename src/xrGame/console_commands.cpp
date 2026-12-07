@@ -96,6 +96,11 @@ ENGINE_API extern  float psHUD_FOV_def;
 ENGINE_API extern  bool  ui_3d_cursor;
 ENGINE_API extern  bool  g_3d_scopes;
 ENGINE_API extern  int   g_3d_scopes_pip;
+ENGINE_API extern  int   g_3d_scopes_pip_aa;
+ENGINE_API extern  bool  g_3d_scopes_pip_ao;
+ENGINE_API extern  bool  g_3d_scopes_pip_sslr;
+ENGINE_API extern  bool  g_3d_scopes_pip_puddles;
+ENGINE_API extern  bool  g_3d_scopes_pip_details;
 extern bool g_sights_zoom;
 extern	float	psSqueezeVelocity;
 extern	int		psLUA_GCSTEP;
@@ -2751,6 +2756,11 @@ void CCC_RegisterCommands()
 	CMD4(CCC_Float, "fov", &g_base_fov, 5.0f, 180.0f);
 	CMD2(CCC_Boolean, "g_3d_scopes", &g_3d_scopes);
 	CMD4(CCC_Integer, "g_3d_scopes_pip", &g_3d_scopes_pip, 0, 2);
+	CMD4(CCC_Integer, "g_3d_scopes_pip_aa", &g_3d_scopes_pip_aa, 0, 2);
+	CMD2(CCC_Boolean, "g_3d_scopes_pip_ao", &g_3d_scopes_pip_ao);
+	CMD2(CCC_Boolean, "g_3d_scopes_pip_sslr", &g_3d_scopes_pip_sslr);
+	CMD2(CCC_Boolean, "g_3d_scopes_pip_puddles", &g_3d_scopes_pip_puddles);
+	CMD2(CCC_Boolean, "g_3d_scopes_pip_details", &g_3d_scopes_pip_details);
 	CMD2(CCC_Boolean, "g_sights_zoom", &g_sights_zoom);
 
 	// Addon options, not saved in user.ltx (see Weapon.cpp).

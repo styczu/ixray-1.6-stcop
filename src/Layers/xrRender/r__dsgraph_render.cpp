@@ -213,9 +213,10 @@ ICF void RenderItem(R_dsgraph::_MatrixItemS& Item, bool emissive = false, bool S
 #ifdef USE_DX11
 	if (ScopeLensOcclusion)
 	{
-		// Only where the lens lies behind the depth already drawn, without writing it.
+		// Only where the lens lies behind the depth already drawn, without writing depth or blending.
 		GRHI->StateManager->SetRenderState(D3DRS_ZFUNC, D3DCMP_GREATER);
 		GRHI->StateManager->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
+		GRHI->StateManager->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
 	}
 #endif
 
