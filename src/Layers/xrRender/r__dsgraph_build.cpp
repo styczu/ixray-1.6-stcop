@@ -248,7 +248,7 @@ void R_dsgraph_structure::r_dsgraph_insert_dynamic(dxRender_Visual* pVisual, Fve
 		N->val.se = sh_d;		// 4=L_special
 	}
 
-	if (sh_d && sh_d->flags.bScopeMask && pmask[0]) 
+	if (bHUD && !RI.val_bUI && RI.phase == CRender::PHASE_NORMAL && sh_d && sh_d->flags.bScopeMask && pmask[0]) 
 	{
 		mapHUDScopeMask.insertInAnyWay(distSQ, { SSA, RI.val_pObject, pVisual, *RI.val_pTransform, sh_d });
 	}
