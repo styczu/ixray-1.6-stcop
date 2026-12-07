@@ -3829,8 +3829,9 @@ void CWeapon::render_item_ui()
 bool CWeapon::ScopeEffectQuery()
 {
 	// Keep the same postprocess while the lens fades in or out during zoom animations.
+	// Allow both need_lens_frame scopes and allow_3d_scope optics that define scope_texture (excluding collimators).
 	return m_pInventory && m_pInventory->ActiveItem() == this && ParentIsActor() && GetHUDmode() &&
-		   Allow3DScopes() && IsScopeAttached() && IsLensedScopeInstalled() &&
+		   Allow3DScopes() && IsScopeAttached() && (IsLensedScopeInstalled() || bScopeIsHasTexture) &&
 		   (IsZoomed() || m_zoom_params.m_fZoomRotationFactor > 0.0f) && !IsAltZoomed() && !IsGrenadeMode() &&
 		   m_zoom_params.m_fZoomRotationFactor2 == 0.0f;
 }
@@ -4562,29 +4563,205 @@ bool createWpnScopeXML()
 	return pWpnScopeXml->Load(CONFIG_PATH, UI_PATH, "scopes.xml");
 }
 
+static int ScopeVisionModePriority(const shared_str& Mode)
+{
+	if (Mode.size() > 0 && strstr(Mode.c_str(), "contrast") != nullptr)
+	{
+		return 0;
+	}
+	return 1;
+}
+
+static void AddUniqueScopeVisionMode(xr_vector<shared_str>& Modes, const shared_str& Mode)
+{
+	if (Mode.size() == 0)
+	{
+		return;
+	}
+	for (const shared_str& Existing : Modes)
+	{
+		if (Existing == Mode)
+		{
+			return;
+		}
+	}
+	Modes.push_back(Mode);
+}
+
+const char* CWeapon::CurrentScopeEffectSection() const
+{
+	if (get_ScopeStatus() == ALife::eAddonAttachable && IsScopeAttached())
+	{
+		return GetScopeName().c_str();
+	}
+	return cNameSect().c_str();
+}
+
+shared_str CWeapon::GetActiveScopeVisionMode() const
+{
+	if (m_zoom_params.m_uScopeVisionMode < m_zoom_params.m_vScopeVisionModes.size())
+	{
+		return m_zoom_params.m_vScopeVisionModes[m_zoom_params.m_uScopeVisionMode];
+	}
+	return shared_str();
+}
+
+void CWeapon::RebuildScopeVisionModes(const char* Section, const char* ExtraUpgradeMode, bool IncludeUpgrades)
+{
+	const shared_str PrevActive = GetActiveScopeVisionMode();
+	const bool PrevSwitchable = m_zoom_params.m_bScopeVisionSwitchable;
+
+	const shared_str WeaponNightVision = READ_IF_EXISTS(pSettings, r_string, cNameSect(), "scope_nightvision", nullptr);
+	const shared_str BaseMode = (Section && Section[0])
+		? READ_IF_EXISTS(pSettings, r_string, Section, "scope_nightvision", WeaponNightVision.c_str())
+		: WeaponNightVision;
+
+	xr_vector<shared_str> UpgradeModes;
+	if (IncludeUpgrades)
+	{
+		for (const shared_str& Upgrade : m_upgrades)
+		{
+			if (!pSettings->section_exist(Upgrade) || !pSettings->line_exist(Upgrade, "section"))
+			{
+				continue;
+			}
+			const shared_str Parameters = pSettings->r_string(Upgrade, "section");
+			shared_str Mode;
+			if (process_if_exists_set(Parameters.c_str(), "scope_nightvision", Mode, false))
+			{
+				AddUniqueScopeVisionMode(UpgradeModes, Mode);
+			}
+		}
+		if (ExtraUpgradeMode && ExtraUpgradeMode[0])
+		{
+			AddUniqueScopeVisionMode(UpgradeModes, shared_str(ExtraUpgradeMode));
+		}
+	}
+
+	m_zoom_params.m_vScopeVisionModes.clear();
+	if (!UpgradeModes.empty())
+	{
+		// Upgrade-provided modes (e.g. high contrast, night vision) start in Normal (Off) and cycle via N.
+		xr_vector<shared_str> ActiveModes;
+		AddUniqueScopeVisionMode(ActiveModes, BaseMode);
+		for (const shared_str& Mode : UpgradeModes)
+		{
+			AddUniqueScopeVisionMode(ActiveModes, Mode);
+		}
+		std::stable_sort(ActiveModes.begin(), ActiveModes.end(), [](const shared_str& A, const shared_str& B) {
+			return ScopeVisionModePriority(A) < ScopeVisionModePriority(B);
+		});
+
+		m_zoom_params.m_bScopeVisionSwitchable = true;
+		m_zoom_params.m_vScopeVisionModes.emplace_back(); // Normal (Off)
+		for (const shared_str& Mode : ActiveModes)
+		{
+			m_zoom_params.m_vScopeVisionModes.push_back(Mode);
+		}
+	}
+	else if (BaseMode.size() > 0)
+	{
+		// Dedicated night-vision optics (e.g. PN-23, 1PN93) stay permanently active.
+		m_zoom_params.m_bScopeVisionSwitchable = false;
+		m_zoom_params.m_vScopeVisionModes.push_back(BaseMode);
+	}
+	else
+	{
+		m_zoom_params.m_bScopeVisionSwitchable = false;
+	}
+
+	m_zoom_params.m_uScopeVisionMode = 0;
+	if (PrevSwitchable && m_zoom_params.m_bScopeVisionSwitchable)
+	{
+		for (u32 i = 0; i < m_zoom_params.m_vScopeVisionModes.size(); ++i)
+		{
+			if (m_zoom_params.m_vScopeVisionModes[i] == PrevActive)
+			{
+				m_zoom_params.m_uScopeVisionMode = i;
+				break;
+			}
+		}
+	}
+
+	m_zoom_params.m_sUseZoomPostprocess = GetActiveScopeVisionMode();
+	RefreshScopeNightVision();
+}
+
+bool CWeapon::CanSwitchScopeVisionMode() const
+{
+	return m_zoom_params.m_bScopeVisionSwitchable &&
+		   m_zoom_params.m_vScopeVisionModes.size() > 1 &&
+		   IsZoomed() && !IsAltZoomed() && !IsGrenadeMode() &&
+		   IsScopeAttached() && (IsLensedScopeInstalled() || bScopeIsHasTexture) &&
+		   m_zoom_params.m_fZoomRotationFactor2 == 0.0f;
+}
+
+void CWeapon::PlayScopeVisionSwitchSound(bool turnedOn, const shared_str& modeSection)
+{
+	const char* key = turnedOn ? "snd_night_vision_on" : "snd_night_vision_off";
+	const char* alias = turnedOn ? "sndScopeVisionOn" : "sndScopeVisionOff";
+
+	if (!m_sounds.FindSoundItem(alias, false))
+	{
+		const char* soundSection = nullptr;
+		if (modeSection.size() > 0 && pSettings->section_exist(modeSection) && SoundExist(modeSection.c_str(), key))
+		{
+			soundSection = modeSection.c_str();
+		}
+		else if (pSettings->section_exist("scope_nightvision") && SoundExist("scope_nightvision", key))
+		{
+			soundSection = "scope_nightvision";
+		}
+
+		if (!soundSection)
+		{
+			return;
+		}
+
+		m_sounds.LoadSound(soundSection, key, alias, true, SOUND_TYPE_ITEM_USING);
+	}
+
+	PlaySound(alias, get_LastFP());
+}
+
+bool CWeapon::SwitchScopeVisionMode()
+{
+	if (!CanSwitchScopeVisionMode())
+	{
+		return false;
+	}
+
+	const shared_str PrevMode = GetActiveScopeVisionMode();
+	m_zoom_params.m_uScopeVisionMode = (m_zoom_params.m_uScopeVisionMode + 1) % static_cast<u32>(m_zoom_params.m_vScopeVisionModes.size());
+	const shared_str NextMode = GetActiveScopeVisionMode();
+	m_zoom_params.m_sUseZoomPostprocess = NextMode;
+	RefreshScopeNightVision();
+
+	const bool TurnedOn = NextMode.size() > 0;
+	PlayScopeVisionSwitchSound(TurnedOn, TurnedOn ? NextMode : PrevMode);
+	return true;
+}
+
 void CWeapon::LoadScopeEffects(const char* Section)
 {
 	const shared_str OpticalSection = get_ScopeStatus() == ALife::eAddonPermanent ? cNameSect() : shared_str(Section);
 	const float WeaponAberration = READ_IF_EXISTS(pSettings, r_float, cNameSect(), "scope_abberation", 0.0f);
 	ScopeAberration = READ_IF_EXISTS(pSettings, r_float, OpticalSection, "scope_abberation", WeaponAberration);
 	const shared_str WeaponDetector = READ_IF_EXISTS(pSettings, r_string, cNameSect(), "scope_alive_detector", nullptr);
-	const shared_str WeaponNightVision = READ_IF_EXISTS(pSettings, r_string, cNameSect(), "scope_nightvision", nullptr);
 	const bool HasDynamicZoom = READ_IF_EXISTS(pSettings, r_bool, cNameSect(), "scope_dynamic_zoom", false);
 	m_zoom_params.m_sUseBinocularVision = READ_IF_EXISTS(pSettings, r_string, Section, "scope_alive_detector", WeaponDetector.c_str());
-	m_zoom_params.m_sUseZoomPostprocess = READ_IF_EXISTS(pSettings, r_string, Section, "scope_nightvision", WeaponNightVision.c_str());
 	m_zoom_params.m_bUseDynamicZoom = READ_IF_EXISTS(pSettings, r_bool, Section, "scope_dynamic_zoom", HasDynamicZoom);
 
 	for (const shared_str& Upgrade : m_upgrades)
 	{
 		const shared_str Parameters = pSettings->r_string(Upgrade, "section");
 		process_if_exists_set(Parameters.c_str(), "scope_alive_detector", m_zoom_params.m_sUseBinocularVision, false);
-		process_if_exists_set(Parameters.c_str(), "scope_nightvision", m_zoom_params.m_sUseZoomPostprocess, false);
 		process_if_exists_set(Parameters.c_str(), "scope_dynamic_zoom", m_zoom_params.m_bUseDynamicZoom, false);
 		process_if_exists_set(Parameters.c_str(), "scope_abberation", ScopeAberration, false);
 	}
 
 	RefreshScopeDetector();
-	RefreshScopeNightVision();
+	RebuildScopeVisionModes(Section, nullptr, true);
 }
 
 void CWeapon::RefreshScopeDetector()
