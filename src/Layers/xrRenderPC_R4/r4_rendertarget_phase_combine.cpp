@@ -6,6 +6,8 @@
 #include "../xrRender/dxEnvironmentRender.h"
 
 ENGINE_API extern bool turn_nvg; //Переместить в более подходящее место
+ENGINE_API extern int g_3d_scopes_pip_aa;
+ENGINE_API extern bool g_3d_scopes_pip_ao;
 
 // Scope picture-in-picture: where the HUD drawn so far (weapon, scope housing) hides the lenses deferred by the HUD
 // pass, at render resolution with its depth buffer. phase_scope_lenses has no depth buffer at display resolution and
@@ -111,7 +113,8 @@ void CRenderTarget::phase_combine()
 	{
 		PROF_EVENT("PHASE_AMBIENT_OCCLUSION");
 
-		switch(ps_r_ssao_mode)
+		const int SsaoMode = (RImplementation.IsSecondViewportPass() && !g_3d_scopes_pip_ao) ? 0 : ps_r_ssao_mode;
+		switch(SsaoMode)
 		{
 			case 0: GRHI->ClearTarget(rt_ssao_temp->pRT, ERTColor::Black); break;
 			case 1: phase_ssao(); break;
@@ -237,10 +240,26 @@ void CRenderTarget::phase_combine()
 		RImplementation.render_forward();
 	}
 
-	// Scope picture-in-picture: the second viewport ends with the HDR scene, before antialiasing, upscaling and
-	// postprocess (they keep history of the main view). The main view composites it in the lens shaders.
+	// Scope picture-in-picture: the second viewport ends with the HDR scene, before temporal AA, upscaling and
+	// postprocess (they keep history of the main view). Optional non-temporal AA (FXAA/SMAA) runs here without
+	// touching temporal targets, then the result goes into rt_SecondVP.
 	if (RImplementation.IsSecondViewportPass())
 	{
+		if (g_3d_scopes_pip_aa == 1)
+		{
+			GPU_EVENT(svp_fxaa);
+			GRHI->StateManager->SetCullMode(ERHI_CULLMODE::NONE);
+			RCache.set_Stencil(FALSE);
+			phase_fxaa();
+			RCache.set_Stencil(FALSE);
+		}
+		else if (g_3d_scopes_pip_aa == 2)
+		{
+			GPU_EVENT(svp_smaa);
+			phase_smaa();
+			RCache.set_Stencil(FALSE);
+		}
+
 		GRHI->CopySurface(rt_SecondVP->pSurface, rt_Generic_0->pSurface);
 		return;
 	}

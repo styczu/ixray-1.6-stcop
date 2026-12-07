@@ -2,7 +2,7 @@
 
 void CRenderTarget::phase_scene_forward()
 {
-	if (RImplementation.o.dx11_disable_motion_vectors)
+	if (RImplementation.o.dx11_disable_motion_vectors || RImplementation.IsSecondViewportPass())
 	{
 		if (RImplementation.o.dx11_allow_wboit_transparency)
 		{
@@ -36,13 +36,16 @@ void CRenderTarget::phase_scene_prepare()
 
 	//	Igor: for volumetric lights
 	m_bHasActiveVolumetric = false;
+	// A new scene pass (including the main view after the scope second viewport) must clear rt_Accumulator
+	// and reset stencil light markers in its first phase_accumulator() call.
+	dwAccumulatorClearMark = 0;
 }
 
 void CRenderTarget::phase_scene_begin()
 {
 	SSManager.SetMaxAnisotropy(ps_r__tf_Anisotropic);
 
-	if (!RImplementation.o.dx11_disable_motion_vectors)
+	if (!RImplementation.o.dx11_disable_motion_vectors && !RImplementation.IsSecondViewportPass())
 	{
 		u_setrt(rt_Color, rt_Normal, rt_Surface, rt_Velocity, RDepth);
 	}
