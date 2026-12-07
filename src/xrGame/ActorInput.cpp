@@ -1961,6 +1961,15 @@ void CActor::StartNVPPE()
 
 void CActor::SwitchNightVision()
 {
+	if (PIItem active_item = inventory().ActiveItem())
+	{
+		if (CWeapon* wpn = active_item->cast_weapon(); wpn != nullptr && wpn->IsZoomed())
+		{
+			wpn->SwitchScopeVisionMode();
+			return;
+		}
+	}
+
 	PIItem item_from_slot = inventory().ItemFromSlot(NVG_SLOT);
 	CNVG* oNVG = item_from_slot != nullptr ? smart_cast<CNVG*>(item_from_slot) : nullptr;
 

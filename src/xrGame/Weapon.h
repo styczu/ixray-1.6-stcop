@@ -312,6 +312,12 @@ public:
 	void LoadOriginalScopesParams(const char* section);
 	void LoadCurrentScopeParams(const char* section);
 	void LoadScopeEffects(const char* Section);
+	const char* CurrentScopeEffectSection() const;
+	void RebuildScopeVisionModes(const char* Section, const char* ExtraUpgradeMode = nullptr, bool IncludeUpgrades = true);
+	shared_str GetActiveScopeVisionMode() const;
+	bool CanSwitchScopeVisionMode() const;
+	bool SwitchScopeVisionMode();
+	void PlayScopeVisionSwitchSound(bool turnedOn, const shared_str& modeSection);
 	void RefreshScopeDetector();
 	void RefreshScopeNightVision();
 	bool InstallScopeEffectsUpgrade(const char* Section, bool IsTest);
@@ -533,6 +539,9 @@ protected:
 		bool			m_bUseDynamicZoom;
 		shared_str		m_sUseZoomPostprocess;
 		shared_str		m_sUseBinocularVision;
+		xr_vector<shared_str> m_vScopeVisionModes;
+		u32				m_uScopeVisionMode = 0;
+		bool			m_bScopeVisionSwitchable = false;
 
 	} m_zoom_params;
 	
