@@ -128,6 +128,7 @@ public:
 		}
 		mapSorted.destroy		();
 		mapHUD.destroy			();
+		mapHUDScopeMask.destroy	();
 		mapUI.destroy			();
 		mapLOD.destroy			();
 		mapDistort.destroy		();
