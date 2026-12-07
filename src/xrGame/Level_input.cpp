@@ -230,6 +230,23 @@ void CLevel::IR_OnKeyboardPress	(int key)
 	if (g_actor)
 		g_actor->callback(GameObject::eKeyPress)(key);
 
+	// wpn_zoom_alter belongs to agAiming and may share a key with an action listed earlier in actions[]
+	// (such as wpn_func), so check it directly instead of relying on get_binded_action(key, agAny).
+	if (b_ui_exist && CurrentGameUI()->TopInputReceiver() == CurrentGameUI()->PdaMenu() && is_binded(kWPN_ZOOM_ALTER, key))
+	{
+		CObject* current_entity = CurrentEntity();
+		if (CActor* pActor = current_entity != nullptr ? current_entity->cast_actor() : nullptr)
+		{
+			if (pActor->HudAnimator() != nullptr && pActor->HudAnimator()->PdaAnimator() != nullptr)
+			{
+				if (pActor->HudAnimator()->PdaAnimator()->InputKeyPress(kWPN_ZOOM_ALTER))
+				{
+					return;
+				}
+			}
+		}
+	}
+
 	switch ( _curr ) 
 	{
 
@@ -262,24 +279,6 @@ void CLevel::IR_OnKeyboardPress	(int key)
 			}
 			return;
 		}break;
-	case kWPN_ZOOM_ALTER:
-	{
-		if (b_ui_exist && CurrentGameUI()->TopInputReceiver() == CurrentGameUI()->PdaMenu())
-		{
-			CObject* current_entity = CurrentEntity();
-			if (CActor* pActor = current_entity != nullptr ? current_entity->cast_actor() : nullptr)
-			{
-				if (pActor->HudAnimator() != nullptr && pActor->HudAnimator()->PdaAnimator() != nullptr)
-				{
-					if (pActor->HudAnimator()->PdaAnimator()->InputKeyPress(kWPN_ZOOM_ALTER))
-					{
-						return;
-					}
-				}
-			}
-		}
-		break;
-	}
 	case kWPN_ZOOM:
 	{
 		if (b_ui_exist && CurrentGameUI()->TopInputReceiver() == CurrentGameUI()->PdaMenu())
