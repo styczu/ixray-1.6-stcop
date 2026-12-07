@@ -162,7 +162,7 @@ ENGINE_API _action  actions[]		= {
 	{ "clear_gasmask",		kCLEARGASMASK			,_both,			agDefault},
 	{ "wpn_torch",			kTACTICALTORCH			,_both,			agUIRadialWeapon},
 	{ "wpn_laser",			kLASER					,_both,			agUIRadialWeapon},
-	{ "wpn_zoom_alter",		kWPN_ZOOM_ALTER			,_both,			agDefault},
+	{ "wpn_zoom_alter",		kWPN_ZOOM_ALTER			,_both,			agAiming},
 	{ "scope_brightness_plus",kBRIGHTNESS_PLUS		,_both,			agAiming},
 	{ "scope_brightness_minus",kBRIGHTNESS_MINUS	,_both,			agAiming},
 	{ "quick_grenade",		kQUICK_GRENADE			,_both,			agDefault},
