@@ -584,6 +584,7 @@ public:
 	}
 
 	IC float				GetZoomFactor		() const		{return m_zoom_params.m_fCurrentZoomFactor;}
+	IC float				GetIronSightZoomFactor() const		{return m_zoom_params.m_fIronSightZoomFactor;}
 
 	IC void					SetZoomFactor		(float f) 		{m_zoom_params.m_fCurrentZoomFactor = f;}
 
