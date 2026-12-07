@@ -704,6 +704,30 @@ bool CWeapon::install_upgrade_scope_zoom(const char* section, bool test)
 	result |= result2;
 
 	result |= process_if_exists_set(section, "force_zoom_sound", m_lens_zoom_params.force_zoom_sound, test);
+	// Workshop upgrade can unlock alternative aim (wpn_zoom_alter), optionally restricted to specific attached scopes
+	// via alter_zoom_scopes (comma-separated scope names/sections, e.g. "acog"). Stored separately so InitAddons preserves it.
+	const bool alter_zoom_changed = process_if_exists_set(section, "alter_zoom_allowed", m_bAlterZoomUpgrade, test);
+	const char* alter_scopes = nullptr;
+	const bool alter_scopes_changed = process_if_exists_set(section, "alter_zoom_scopes", alter_scopes, test);
+	if (alter_scopes_changed && !test)
+	{
+		m_AlterZoomUpgradeScopes.clear();
+		string128 item;
+		const int count = _GetItemCount(alter_scopes);
+		for (int i = 0; i < count; ++i)
+		{
+			_GetItem(alter_scopes, i, item);
+			if (item[0])
+			{
+				m_AlterZoomUpgradeScopes.emplace_back(item);
+			}
+		}
+	}
+	if ((alter_zoom_changed || alter_scopes_changed) && !test)
+	{
+		UpdateAlterZoomAllowed();
+	}
+	result |= alter_zoom_changed || alter_scopes_changed;
 
 	SetLensParams(m_lens_zoom_params);
 
