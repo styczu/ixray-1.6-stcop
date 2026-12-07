@@ -134,6 +134,7 @@ public:
 		mapHUDSorted.destroy();
 		mapHUDDistort.destroy();
 		mapUISorted.destroy		();
+		lstDeferredScopeLenses.clear();
 
 #if RENDER!=R_R1
 		mapWmark.destroy		();
