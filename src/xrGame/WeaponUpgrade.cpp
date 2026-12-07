@@ -704,6 +704,9 @@ bool CWeapon::install_upgrade_scope_zoom(const char* section, bool test)
 	result |= result2;
 
 	result |= process_if_exists_set(section, "force_zoom_sound", m_lens_zoom_params.force_zoom_sound, test);
+	// An upgrade can unlock the alternative aim (wpn_zoom_alter), e.g. a side-mounted red dot sight. The scope refresh in
+	// CWeapon::InitAddons keeps the current value when the weapon section has no alter_zoom_allowed.
+	result |= process_if_exists_set(section, "alter_zoom_allowed", m_AlterZoomAllowed, test);
 
 	SetLensParams(m_lens_zoom_params);
 
