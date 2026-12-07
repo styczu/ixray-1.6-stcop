@@ -10,6 +10,7 @@
 #include "FBasicVisual.h"
 #include "CHudInitializer.h"
 #include "SkeletonCustom.h"
+#include "SkeletonX.h"
 #include "dxRenderDeviceRender.h"
 #include "SVGStorage.h"
 
@@ -409,10 +410,40 @@ void R_dsgraph_structure::r_dsgraph_render_deferred_scope_lenses()
 	}
 
 	CHudInitializer initalizer(true, true);
+	const float TargetW = RCache.get_target_width();
+	const float TargetH = RCache.get_target_height();
 	for (R_dsgraph::_MatrixItemS& Item : lstDeferredScopeLenses)
 	{
+		// Project the exact lens centre (UV 0.5, 0.5) to display pixels so curved/multi-ring lens meshes
+		// do not suffer per-triangle Jacobian jumps across concentric rings.
+		Device.hudViewportData.secondVpLensCenter.set(0.0f, 0.0f, 0.0f, 0.0f);
+		if (Item.pVisual != nullptr &&
+			(Item.pVisual->Type == MT_SKELETON_GEOMDEF_ST || Item.pVisual->Type == MT_SKELETON_GEOMDEF_PM))
+		{
+			Fvector LocalCenter;
+			if (static_cast<CSkeletonX*>(Item.pVisual)->ComputeUVCenterPosition(LocalCenter))
+			{
+				Fvector WorldCenter;
+				Item.Matrix.transform_tiny(WorldCenter, LocalCenter);
+				Fvector4 Clip;
+				Device.mFullTransform.transform(Clip, Fvector4{ WorldCenter.x, WorldCenter.y, WorldCenter.z, 1.0f });
+				if (Clip.w > EPS_S)
+				{
+					const float InvW = 1.0f / Clip.w;
+					const float NdcX = Clip.x * InvW;
+					const float NdcY = Clip.y * InvW;
+					Device.hudViewportData.secondVpLensCenter.set(
+						(NdcX * 0.5f + 0.5f) * TargetW,
+						(0.5f - NdcY * 0.5f) * TargetH,
+						1.0f,
+						0.0f);
+				}
+			}
+		}
+
 		RenderItem(Item);
 	}
+	Device.hudViewportData.secondVpLensCenter.set(0.0f, 0.0f, 0.0f, 0.0f);
 
 	lstDeferredScopeLenses.clear();
 }

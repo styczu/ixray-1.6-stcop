@@ -660,6 +660,16 @@ static class cl_scope_pip_params : public RHIShaderConstant::Setup
 	}
 } binder_scope_pip_params;
 
+// xy: projected display pixel position of the current deferred scope lens centre (UV 0.5, 0.5); z: 1 when valid.
+static class cl_scope_pip_center : public RHIShaderConstant::Setup
+{
+	virtual void setup(RHIShaderConstant* C)
+	{
+		const Fvector4& Center = RDEVICE.hudViewportData.secondVpLensCenter;
+		RCache.set_c(C, Center.x, Center.y, Center.z, Center.w);
+	}
+} binder_scope_pip_center;
+
 static class cl_sslr_svp_params : public RHIShaderConstant::Setup
 {
 	virtual void setup(RHIShaderConstant* C)
@@ -919,6 +929,7 @@ void	CBlender_Compile::SetMapping()
 	//LVutner: Gunslinger...
 	r_Constant("m_hud_params", &binder_m_hud_params);
 	r_Constant("scope_pip_params", &binder_scope_pip_params);
+	r_Constant("scope_pip_center", &binder_scope_pip_center);
 	r_Constant("sslr_svp_params", &binder_sslr_svp_params);
 	r_Constant("sslr_svp_reproject", &binder_sslr_svp_reproject);
 	r_Constant("ScopePostprocessActive", &g_ScopePostprocessBinding);

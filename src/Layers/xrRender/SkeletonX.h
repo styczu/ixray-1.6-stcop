@@ -189,6 +189,65 @@ ICF void enum_verts(T_Enum& output, u16* indices, CBoneData::FacesVec& faces, re
 	}
 }
 
+template <typename T_vertex>
+ICF bool find_uv_center_pos(Fvector& outPos, const u16* indices, u32 iCount, u32 vBase,
+	ref_smem<T_vertex>& vertices, CBoneInstance* BI, float targetU, float targetV)
+{
+	T_vertex* verts = *vertices;
+	const u32 vertLimit = vertices.size();
+	if (!verts || !indices || !BI || vertLimit == 0)
+	{
+		return false;
+	}
+
+	constexpr float BaryEps = -1e-4f;
+	for (u32 idx = 0; idx + 2 < iCount; idx += 3)
+	{
+		const u32 i0 = vBase + indices[idx];
+		const u32 i1 = vBase + indices[idx + 1];
+		const u32 i2 = vBase + indices[idx + 2];
+		if (i0 >= vertLimit || i1 >= vertLimit || i2 >= vertLimit)
+		{
+			continue;
+		}
+
+		T_vertex& v0 = verts[i0];
+		T_vertex& v1 = verts[i1];
+		T_vertex& v2 = verts[i2];
+
+		const float du1 = v1.u - v0.u;
+		const float dv1 = v1.v - v0.v;
+		const float du2 = v2.u - v0.u;
+		const float dv2 = v2.v - v0.v;
+		const float det = du1 * dv2 - du2 * dv1;
+		if (std::abs(det) <= 1e-12f)
+		{
+			continue;
+		}
+
+		const float tu = targetU - v0.u;
+		const float tv = targetV - v0.v;
+		const float invDet = 1.0f / det;
+		const float w1 = (tu * dv2 - du2 * tv) * invDet;
+		const float w2 = (du1 * tv - tu * dv1) * invDet;
+		const float w0 = 1.0f - w1 - w2;
+		if (w0 >= BaryEps && w1 >= BaryEps && w2 >= BaryEps)
+		{
+			Fvector p0, p1, p2;
+			get_pos_bones(v0, p0, BI);
+			get_pos_bones(v1, p1, BI);
+			get_pos_bones(v2, p2, BI);
+			outPos.set(
+				p0.x * w0 + p1.x * w1 + p2.x * w2,
+				p0.y * w0 + p1.y * w1 + p2.y * w2,
+				p0.z * w0 + p1.z * w1 + p2.z * w2);
+			return true;
+		}
+	}
+
+	return false;
+}
+
 class CSkeletonX : public FProgressive
 {
 protected:
@@ -326,5 +385,41 @@ public:
 		CBoneData::FacesVec& faces = BD.child_faces[ChildIDX];
 
 		return faces.size();
+	}
+
+	bool ComputeUVCenterPosition(Fvector& outPos, float targetU = 0.5f, float targetV = 0.5f)
+	{
+		if (!Parent || !Parent->bone_instances || !*m_Indices)
+		{
+			return false;
+		}
+
+		const u16* indices = nullptr;
+		u32 iCount_ = 0;
+		if (progressive_mesh)
+		{
+			if (nSWI.count == 0 || !nSWI.sw)
+			{
+				return false;
+			}
+			const FSlideWindow& SW = nSWI.sw[0];
+			indices = *m_Indices + iBase + SW.offset;
+			iCount_ = SW.num_tris * 3;
+		}
+		else
+		{
+			indices = *m_Indices + iBase;
+			iCount_ = iCount;
+		}
+
+		if (*Vertices1W)
+			return find_uv_center_pos(outPos, indices, iCount_, vBase, Vertices1W, Parent->bone_instances, targetU, targetV);
+		if (*Vertices2W)
+			return find_uv_center_pos(outPos, indices, iCount_, vBase, Vertices2W, Parent->bone_instances, targetU, targetV);
+		if (*Vertices3W)
+			return find_uv_center_pos(outPos, indices, iCount_, vBase, Vertices3W, Parent->bone_instances, targetU, targetV);
+		if (*Vertices4W)
+			return find_uv_center_pos(outPos, indices, iCount_, vBase, Vertices4W, Parent->bone_instances, targetU, targetV);
+		return false;
 	}
 };
