@@ -79,6 +79,8 @@ public:
 		// Shift from a display pixel to the lens occlusion target, in texture coordinates: that target has the TAA
 		// jitter of its frame, the upscaled image has none (scope_pip_params.zw).
 		Fvector2 secondVpLensOcclusionOffset = {0.0f, 0.0f};
+		// Projected display pixel position of the current deferred lens centre (UV 0.5, 0.5) in xy; z = 1 when valid (scope_pip_center).
+		Fvector4 secondVpLensCenter = {0.0f, 0.0f, 0.0f, 0.0f};
 		// Screen-space reflections of the second viewport (sslr_svp_params): 1 = from its previous frame through
 		// secondVpSslrReproject (view space to that frame's clip space), -1 = no previous frame; 0 outside the pass.
 		float secondVpSslrMode = 0.0f;

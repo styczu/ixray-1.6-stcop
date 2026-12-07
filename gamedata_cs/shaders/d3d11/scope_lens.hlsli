@@ -5,6 +5,8 @@
 // y: 1 while the renderer marks where the HUD in front hides the lenses (ScopeLensOcclusionPass).
 // zw: shift from a display pixel to s_scope_lens_occlusion, in texture coordinates (TAA jitter of that target).
 uniform float4 scope_pip_params;
+// xy: projected display pixel position of the lens centre (UV 0.5, 0.5); z: 1 when valid, 0 to fall back to UV Jacobian.
+uniform float4 scope_pip_center;
 // Render resolution; 1 where the HUD drawn before the lenses hides them. Valid with scope_pip_params.x > 0.
 Texture2D s_scope_lens_occlusion;
 
@@ -63,7 +65,19 @@ float2 ScopeScenePosition(float2 LensUV, float2 ScreenPosition)
 	if (scope_pip_params.x > 0.0f)
 	{
 		float2 PixelOffset;
-		if (ScopeLensPixelOffset(LensUV, UVdX, UVdY, PixelOffset))
+		bool HasOffset = false;
+		[branch]
+		if (scope_pip_center.z > 0.5f)
+		{
+			PixelOffset = ScreenPosition - scope_pip_center.xy;
+			HasOffset = true;
+		}
+		else
+		{
+			HasOffset = ScopeLensPixelOffset(LensUV, UVdX, UVdY, PixelOffset);
+		}
+
+		if (HasOffset)
 		{
 			uint Width, Height;
 			s_image.GetDimensions(Width, Height);
@@ -85,7 +99,19 @@ float2 ScopeUIUV(float2 LensUV, float2 ScreenPosition)
 	if (scope_pip_params.x > 0.0f)
 	{
 		float2 PixelOffset;
-		if (ScopeLensPixelOffset(LensUV, UVdX, UVdY, PixelOffset))
+		bool HasOffset = false;
+		[branch]
+		if (scope_pip_center.z > 0.5f)
+		{
+			PixelOffset = ScreenPosition - scope_pip_center.xy;
+			HasOffset = true;
+		}
+		else
+		{
+			HasOffset = ScopeLensPixelOffset(LensUV, UVdX, UVdY, PixelOffset);
+		}
+
+		if (HasOffset)
 		{
 			uint Width, Height;
 			s_scope_ui.GetDimensions(Width, Height);
