@@ -289,6 +289,7 @@ public:
 	virtual void UpdateBonePartAnimations() {}
 	//инициализация свойств присоединенных аддонов
 	virtual void InitAddons();
+	void UpdateAlterZoomAllowed();
 
 	//для отоброажения иконок апгрейдов в интерфейсе
 
@@ -448,6 +449,8 @@ public:
 	bool m_bUseRevolverScheme = false;
 	bool m_bUseMosinScheme = false;
 	bool m_AlterZoomAllowed = false;
+	bool m_bAlterZoomUpgrade = false;
+	xr_vector<shared_str> m_AlterZoomUpgradeScopes;
 	bool m_bAllowSafemode = false;
 	bool m_bAimActions = false;
 	bool NeedMisfireAmmo = false;

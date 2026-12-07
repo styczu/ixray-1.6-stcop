@@ -582,7 +582,7 @@ void CWeapon::Load		(const char* section)
 	pSettings->read_if_exists(m_bAllowSafemode, section, "allow_safemode");
 	pSettings->read_if_exists(m_fSafeModeRotateTime, section, "safemode_rotate_time");
 
-	m_AlterZoomAllowed = READ_IF_EXISTS(pSettings, r_bool, ReachInAllSections("alter_zoom_allowed"), "alter_zoom_allowed", false);
+	UpdateAlterZoomAllowed();
 
 	m_bUseSilHud = READ_IF_EXISTS(pSettings, r_bool, section, "hud_when_silencer_is_attached", false);
 	m_bUseScopeHud = READ_IF_EXISTS(pSettings, r_bool, section, "hud_when_scope_is_attached", false);
@@ -2823,16 +2823,90 @@ void CWeapon::InitAddons()
 
 			m_fHudFovZoomFactor = READ_IF_EXISTS(pSettings, r_float, scope_sect, "hud_fov_zoom_factor", m_fHudFovZoomFactor);
 			m_fHudFovGLZoomFactor = READ_IF_EXISTS(pSettings, r_float, scope_sect, "hud_fov_gl_zoom_factor", m_fHudFovGLZoomFactor);
-			m_AlterZoomAllowed = READ_IF_EXISTS(pSettings, r_bool, scope_sect, "alter_zoom_allowed", m_AlterZoomAllowed);
 			m_Allow3DScope = READ_IF_EXISTS(pSettings, r_bool, scope_sect, "allow_3d_scope", m_Allow3DScope);
 		}
 		else
 		{
 			m_fHudFovZoomFactor = READ_IF_EXISTS(pSettings, r_float, ReachInAllSections("hud_fov_zoom_factor"), "hud_fov_zoom_factor", 1.0f);
 			m_fHudFovGLZoomFactor = READ_IF_EXISTS(pSettings, r_float, ReachInAllSections("hud_fov_gl_zoom_factor"), "hud_fov_gl_zoom_factor", 1.0f);
-			m_AlterZoomAllowed = READ_IF_EXISTS(pSettings, r_bool, ReachInAllSections("alter_zoom_allowed"), "alter_zoom_allowed", false);
 			m_Allow3DScope = READ_IF_EXISTS(pSettings, r_bool, ReachInAllSections("allow_3d_scope"), "allow_3d_scope", false);
 		}
+	}
+
+	UpdateAlterZoomAllowed();
+}
+
+void CWeapon::UpdateAlterZoomAllowed()
+{
+	auto ReachInAllSections = [&](const char* param_name)
+	{
+		const char* reached_sect = m_section_id.c_str();
+		const shared_str hud_section = HudSection();
+
+		if (pSettings->line_exist(hud_section, param_name))
+		{
+			reached_sect = hud_section.c_str();
+		}
+
+		return reached_sect;
+	};
+
+	bool allowed = READ_IF_EXISTS(pSettings, r_bool, ReachInAllSections("alter_zoom_allowed"), "alter_zoom_allowed", false);
+
+	if (ScopeAttachable() && IsScopeAttached() && m_cur_scope < m_scopes.size())
+	{
+		const char* scope_sect = GetCurrentScopeSection().c_str();
+		allowed = READ_IF_EXISTS(pSettings, r_bool, scope_sect, "alter_zoom_allowed", allowed);
+	}
+
+	// Workshop upgrade (alter_zoom_allowed + optional alter_zoom_scopes list) survives InitAddons/Attach/Detach.
+	if (m_bAlterZoomUpgrade)
+	{
+		if (m_AlterZoomUpgradeScopes.empty())
+		{
+			allowed = true;
+		}
+		else if (IsScopeAttached())
+		{
+			shared_str attached_scope = cNameSect();
+			shared_str current_scope_sect = cNameSect();
+			shared_str variant_sect;
+			if (ScopeAttachable() && m_cur_scope < m_scopes.size())
+			{
+				attached_scope = GetScopeName();
+				current_scope_sect = GetCurrentScopeSection();
+				if (bUseAltScope)
+				{
+					variant_sect = GetNameWithAttachmentScope();
+				}
+			}
+
+			for (const shared_str& s : m_AlterZoomUpgradeScopes)
+			{
+				if (s == attached_scope || s == current_scope_sect || (variant_sect.size() && s == variant_sect))
+				{
+					allowed = true;
+					break;
+				}
+			}
+		}
+		else
+		{
+			for (const shared_str& s : m_AlterZoomUpgradeScopes)
+			{
+				if (s == "none")
+				{
+					allowed = true;
+					break;
+				}
+			}
+		}
+	}
+
+	m_AlterZoomAllowed = allowed;
+	if (!m_AlterZoomAllowed)
+	{
+		m_zoom_params.m_bIsAltZoomModeNow = false;
 	}
 }
 
