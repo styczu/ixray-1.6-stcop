@@ -20,42 +20,28 @@ struct v2p
     float4 c0: COLOR0;
 };
 
+// Smooth circular eyebox shadow without per-triangle ddx_fine/ddy_fine normals (curved multi-ring
+// lenses such as SR-25/M24 Mark 4 showed radial triangle wedges and excessive edge shrinkage).
+// In PiP mode the shadow shifts only with off-axis lens centre motion (sway, recoil, ADS entry),
+// keeping the full glass opening up to the metal ocular rim when the eye is centred.
 float parralax_fade(in float2 tc, in float3 Point)
 {
-    // Get edge vectors of the pixel triangle
-    float3 dp1 = ddx_fine(Point);
-    float3 dp2 = ddy_fine(Point);
-	
-    float2 duv1 = ddx_fine(tc);
-    float2 duv2 = ddy_fine(tc);
-	
-	float3 N = normalize(cross(dp1, dp2));
+	float2 Delta = tc - 0.5f;
 
-    // Solve the linear system
-    float3 dp2perp = cross(dp2, N);
-    float3 dp1perp = cross(N, dp1);
-	
-    float3 T = dp2perp * duv1.x + dp1perp * duv2.x;
-    float3 B = dp2perp * duv1.y + dp1perp * duv2.y;
-    float invmax = rsqrt(max(dot(T, T), dot(B, B)));
+	[branch]
+	if (scope_pip_params.x > 0.0f && scope_pip_center.z > 0.5f)
+	{
+		uint Width, Height;
+		s_scope_ui.GetDimensions(Width, Height);
+		float2 Res = max(float2(Width, Height), 1.0f);
+		float2 CenterOffset = (scope_pip_center.xy / Res - 0.5f) * 2.0f;
+		CenterOffset.x *= Res.x / Res.y;
+		float2 Shifted = Delta + CenterOffset * 0.35f;
+		return smoothstep(0.50f, 0.455f, length(Shifted));
+	}
 
-	T *= invmax;
-    B *= invmax;
-	
-	float3x3 TBN = float3x3
-	(
-		T.x, B.x, N.x,
-		T.y, B.y, N.y,
-		T.z, B.z, N.z
-	);
-	
-	float3 viewDir = mul(transpose(TBN),-Point);
- 	viewDir = normalize(viewDir);
-	
-	// Depth of the simulated tube behind the lens, in lens diameters (upstream: 1.0). A shorter tube
-	// darkens less of the lens when the eyepiece is close to the eye.
-	tc.xy = tc.xy - viewDir.xy/viewDir.z * 0.5f;
-	return smoothstep(0.5, 0.4, length(tc.xy - 0.5));
+	float2 ViewShift = float2(Point.x, -Point.y) / max(Point.z, 1e-4f) * 0.25f;
+	return smoothstep(0.50f, 0.44f, length(Delta + ViewShift));
 }
 
 float4 main(v2p I, float4 pos2d : SV_POSITION) : SV_Target
@@ -81,7 +67,19 @@ float4 main(v2p I, float4 pos2d : SV_POSITION) : SV_Target
 	t_vp2.xyz = ApplyScopeUIUV(t_vp2.xyz, ScopeUIUV(I.tc0, pos2d.xy));
 
 	float alpha = m_hud_params.y * m_hud_params.a;
-	t_vp2 *= saturate(alpha * 2.0f - 1.0f) * Fade;
+	float Vis = saturate(alpha * 2.0f - 1.0f) * Fade;
+	t_vp2 *= Vis;
+
+	// Subtle multi-coated AR glass sheen near the ocular rim, scaled by scene light (lens-scene-light)
+	// so dark nights stay completely haze-free.
+	float LensSceneLum = dot(L_ambient.xyz + L_hemi_color.xyz + L_sun_color.xyz, float3(0.2126f, 0.7152f, 0.0722f));
+	float LensDay = smoothstep(1.0f, 1.6f, LensSceneLum);
+	float2 GlassDelta = I.tc0 - 0.5f;
+	float GlassR = length(GlassDelta);
+	float RimSheen = smoothstep(0.24f, 0.47f, GlassR);
+	float2 GlassDir = GlassDelta / max(GlassR, 1e-5f);
+	float Glint = saturate(0.55f + 0.45f * dot(GlassDir, float2(-0.6f, -0.8f)));
+	t_vp2.xyz += float3(0.18f, 0.52f, 0.44f) * (RimSheen * RimSheen * Glint * 0.035f * LensDay * Vis);
 	
     float3 final = lerp(t_vp2.xyz, t_base.xyz, t_base.a);
     return float4(final.xyz, saturate(alpha * 2.0f) * ScopeLensVisibility(pos2d.xy));
