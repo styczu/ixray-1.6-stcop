@@ -79,6 +79,11 @@ float2 ScopeScenePosition(float2 LensUV, float2 ScreenPosition)
 
 		if (HasOffset)
 		{
+			// Subtle optical curvature near the rim (0 at center -> zero aim shift).
+			float2 LensDelta = LensUV - 0.5f;
+			float LensR2 = dot(LensDelta, LensDelta);
+			PixelOffset *= (1.0f - 0.11f * LensR2);
+
 			uint Width, Height;
 			s_image.GetDimensions(Width, Height);
 			return float2(Width, Height) * 0.5f + PixelOffset * scope_pip_params.x;
@@ -141,11 +146,21 @@ float4 SampleScopeScene(float2 LensUV, float2 ScreenPosition)
 		Color = s_image[ScenePosition];
 	}
 
-	[branch]
-	if (m_hud_params.z > 0.0f)
+	// Radial optical chromatic aberration near the rim (0 inside r <= 0.20 so centre & reticle stay sharp).
+	float2 LensDelta = LensUV - 0.5f;
+	float LensR = length(LensDelta);
+	float Aberration = m_hud_params.z;
+	if (scope_pip_params.x > 0.0f && Aberration <= 0.0f)
 	{
-		// Gunslinger separates red and blue diagonally, increasingly towards the lens edge.
-		float2 Offset = distance(LensUV, float2(0.5f, 0.5f)) * m_hud_params.zz;
+		Aberration = 0.0011f;
+	}
+
+	[branch]
+	if (Aberration > 0.0f && LensR > 0.20f)
+	{
+		float EdgeWeight = smoothstep(0.20f, 0.48f, LensR);
+		float2 RadialDir = LensDelta / max(LensR, 1e-5f);
+		float2 Offset = RadialDir * (EdgeWeight * EdgeWeight * Aberration);
 		uint Width, Height;
 		s_image.GetDimensions(Width, Height);
 		float2 TexelSize = rcp(float2(Width, Height));
