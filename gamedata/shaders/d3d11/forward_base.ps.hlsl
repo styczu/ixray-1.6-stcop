@@ -122,13 +122,14 @@ void main(p_bumped_new I, out OutStructure O)
 		float3 Ambient = AmbientLightingLegcay(View, M.Normal, M.Color.xyz, M.Material, M.Gloss, M.Hemi);
 	#endif
 	
+	float3 LocalLight = 0.0f;
 #ifdef FORWARD_LIGHT
 	float3 LocalLightDir = normalize(M.Point - L_model_light_dir);
 	
 	#ifndef USE_LEGACY_LIGHT
-		Light += DirectLight(L_model_light_color, LocalLightDir, M.Normal, View, Diffuse, Specular, M.Roughness);
+		LocalLight = DirectLight(L_model_light_color, LocalLightDir, M.Normal, View, Diffuse, Specular, M.Roughness);
 	#else
-		Light += DirectLightLegacy(L_model_light_color, LocalLightDir, M.Normal, View, M.Color.xyz, M.Material, M.Gloss);
+		LocalLight = DirectLightLegacy(L_model_light_color, LocalLightDir, M.Normal, View, M.Color.xyz, M.Material, M.Gloss);
 	#endif
 #endif
 	
@@ -147,31 +148,46 @@ void main(p_bumped_new I, out OutStructure O)
 #endif
 	
 #ifdef USE_SCENE_LIGHT_SCALE
-    // Weapon sight lens glass: keep the normal lighting (sun glints, reflections) by day and drop it
-    // completely at night. The glass is alpha blended in the HUD pass and the exposure lifts everything
-    // at night, so any colour added to the glass turns milky. The scene light sum is above 1.2 in daylight
-    // and storm, 0.5-1.2 at dusk, lower at night (in-game colour test 2026-11-09).
+    // Weapon sight lens glass: keep a subtle angle-dependent sky/sun reflection by day while
+    // suppressing close dynamic lights (flashlight) and soft-capping HDR radiance so the glass
+    // never washes out the scene behind it. At night, follow LENS_NIGHT_LEVEL.
     float LensSceneLum = dot(L_ambient.xyz + L_hemi_color.xyz + L_sun_color.xyz, float3(0.2126f, 0.7152f, 0.0722f));
     float LensDay = smoothstep(1.0f, 1.6f, LensSceneLum);
-    // LENS_NIGHT_LEVEL ([shaders_options] in engine_external.ltx): share of the glass colour kept at
-    // night, 0 = none (clean glass), 1 = as without this patch. Not set or 0 = 0.
 #ifndef LENS_NIGHT_LEVEL
     #define LENS_NIGHT_LEVEL 0.0f
 #endif
-    O.Color.xyz = (Ambient + Light.xyz) * lerp(saturate(LENS_NIGHT_LEVEL), 1.0f, LensDay);
+#ifndef LENS_LOCAL_LIGHT_SCALE
+    #define LENS_LOCAL_LIGHT_SCALE 0.0f
+#endif
+#ifndef LENS_MAX_ADD
+    #define LENS_MAX_ADD 0.015f
+#endif
+#ifndef LENS_ALPHA_SCALE
+    #define LENS_ALPHA_SCALE 1.0f
+#endif
+    float LensAlpha = M.Color.w * saturate(LENS_ALPHA_SCALE);
+    float3 LensColor = Ambient + Light.xyz + LocalLight * saturate(LENS_LOCAL_LIGHT_SCALE);
+    float LensMaxAdd = max(LENS_MAX_ADD, 0.0001f);
+    float LensAddedLum = max(dot(LensColor, float3(0.2126f, 0.7152f, 0.0722f)), 0.0f) * LensAlpha;
+    LensColor *= LensMaxAdd * rcp(LensMaxAdd + LensAddedLum);
+    O.Color.xyz = LensColor * lerp(saturate(LENS_NIGHT_LEVEL), 1.0f, LensDay);
 #else
-    O.Color.xyz = Ambient + Light.xyz;
+    O.Color.xyz = Ambient + Light.xyz + LocalLight;
 #endif
 
 #ifndef USE_LENGTH_BUFFER
+#ifdef USE_SCENE_LIGHT_SCALE
+    O.Color.w = LensAlpha;
+#else
     O.Color.w = M.Color.w;
+#endif
 	
     float Fog = saturate(ViewLength * fog_params.w + fog_params.x);
     O.Color = lerp(O.Color, GammaToLinear(fog_color), Fog * Fog);
 	
 	#ifndef DISABLE_MOTION_VECTORS
 		O.Velocity.xy = I.hpos_curr.xy / I.hpos_curr.w - I.hpos_old.xy / I.hpos_old.w;
-		O.Velocity.zw = saturate(M.Color.w * 2.0f - 1.0f);
+		O.Velocity.zw = saturate(O.Color.w * 2.0f - 1.0f);
 	#endif
 	
 	#if defined(ALLOW_WBOIT_TRANSPARENCY) && defined(USE_WBOIT_TRANSPARENCY)

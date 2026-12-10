@@ -99,6 +99,9 @@ void CBlender_deffer_model::Compile(CBlender_Compile& C)
 			case SE_R2_NORMAL_HQ:
 			case SE_R2_NORMAL_LQ:
 			{
+				// Weapon sight lens glass on models\transparent (Aimpoint, EKP, Barska, P90).
+				if (C.L_textures.size() && C.L_textures[0].c_str() && strstr(C.L_textures[0].c_str(), "wpn_addon_scope_lens"))
+					RImplementation.addShaderOption("USE_SCENE_LIGHT_SCALE", "1");
 				uber_forward(C, SE_R2_NORMAL_LQ != C.iElement, "deffer_model", "forward_base", true, true);
 				break;
 			}
