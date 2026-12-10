@@ -518,6 +518,20 @@ namespace
 		return !weaponReady || actorSprinting || actorSafemode;
 	}
 
+	// Hide the HUD tactical laser (SPOT light, 3D dot, and 3D beam) while looking through
+	// a magnifying optical scope (3D PiP or 2D reticle). Matches the 3D PiP lens threshold
+	// (aimFactor >= 0.5) so the unscaled SPOT light cannot appear magnified inside the lens,
+	// while keeping the laser active in hipfire, iron sights, 1x collimators, GL mode, and
+	// alt-zoom (e.g. AK-12 laser alt-aim).
+	bool ShouldSuppressHudLaserInOpticalScope(
+		bool hasOpticalScope,
+		bool isAltZoomed,
+		bool isGrenadeMode,
+		float aimFactor)
+	{
+		return hasOpticalScope && !isAltZoomed && !isGrenadeMode && aimFactor >= 0.5f;
+	}
+
 	float ComputeLaserHipVisibleDiameter(float hitDist, float sizeScale)
 	{
 		const float safeDist = std::max(hitDist, 0.05f);
@@ -1961,18 +1975,25 @@ void THudLightLaser::UpdateTorchFromObject(CHudItem* item) const
 			(actor->GetMovementState(ACTOR_DEFS::EMovementStates::eReal) & ACTOR_DEFS::EMoveCommand::mcSprint) != 0;
 		const bool actorSafemode = actor != nullptr && actor->IsSafemode();
 
-		if (ShouldSuppressHudLaser(g_WeaponLaserAimMode, weaponReady, actorSprinting, actorSafemode))
+		const EHudOffsetType hudOffsetIdx = item->GetCurrentHudOffsetIdx();
+		const float aimFactor = item->GetAimFactor();
+		const bool isGrenadeMode = (hudOffsetIdx == EHudOffsetType::eAimGL) || (wpn != nullptr && wpn->IsGrenadeMode());
+		const bool hasOpticalScope = (wpn != nullptr) &&
+			wpn->IsScopeAttached() &&
+			!wpn->IsCollimatorInstalled() &&
+			(wpn->bScopeIsHasTexture || wpn->IsLensedScopeInstalled());
+		const bool isAltZoomed = (wpn != nullptr) && wpn->IsAltZoomed();
+
+		if (ShouldSuppressHudLaser(g_WeaponLaserAimMode, weaponReady, actorSprinting, actorSafemode) ||
+			ShouldSuppressHudLaserInOpticalScope(hasOpticalScope, isAltZoomed, isGrenadeMode, aimFactor))
 		{
 			RenderLight->set_active(false);
 			ClearActiveLaserDotForOwner(this);
 			return;
 		}
 
-		const EHudOffsetType hudOffsetIdx = item->GetCurrentHudOffsetIdx();
-		const float aimFactor = item->GetAimFactor();
 		const float safeModeFactor = (wpn != nullptr) ? wpn->m_fSafeModeRotationFactor : 0.0f;
 		const bool isSafemode = actorSafemode || hudOffsetIdx == EHudOffsetType::eSafemode || safeModeFactor > 0.01f;
-		const bool isGrenadeMode = (hudOffsetIdx == EHudOffsetType::eAimGL) || (wpn != nullptr && wpn->IsGrenadeMode());
 		const bool actorMoving = actor != nullptr && actor->AnyMove();
 		const Fvector& collRot = hudData->m_collision_inertia_rot;
 		const Fvector& collPos = hudData->m_collision_inertia_pos;
